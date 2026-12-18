@@ -6,7 +6,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.2</version>
+        <version>4.2.0</version>
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
 
@@ -22,7 +22,7 @@
         <archunit.version>1.5.1</archunit.version>
         <springdoc.version>3.2.1</springdoc.version>
         <!-- Spring Modulith 2.1.x es la línea de Spring Boot 4.1 -->
-        <spring-modulith.version>2.1.3</spring-modulith.version>
+        <spring-modulith.version>2.2.0</spring-modulith.version>
 
         <!-- Calidad en el build -->
         <spotless.version>3.12.0</spotless.version>
