@@ -34,7 +34,7 @@ services:
   # (notifications.client.http.HttpEmailClient, por su API HTTP /api/v1/send) y los muestra en
   # http://localhost:8025. No envía nada a internet. Sin volumen: los emails se pierden al pararlo.
   mailpit:
-    image: axllent/mailpit:v1.35.0
+    image: axllent/mailpit:v1.35.1
     ports:
       - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
 
