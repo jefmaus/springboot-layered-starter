@@ -1,0 +1,42 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  Servicios para DESARROLLO LOCAL. No es para producción.
+#
+#    docker compose up -d     arranca PostgreSQL (127.0.0.1:5432) y Mailpit, el
+#                             correo de desarrollo (http://localhost:8025)
+#    docker compose down      los para (los datos se conservan en el volumen)
+#    docker compose down -v   los para y BORRA los datos
+#    docker compose exec postgres psql -U app      consola SQL
+#
+#  Otro puerto (si alguno está ocupado): POSTGRES_PORT=5433 o MAILPIT_PORT=8026
+#  al hacer docker compose up -d, y arranca la aplicación con la misma variable.
+# ─────────────────────────────────────────────────────────────────────────────
+services:
+  postgres:
+    # La misma imagen que usan los tests (PostgresTestcontainer.IMAGE); ComposeImageTest lo comprueba.
+    image: postgres:19-alpine
+    environment:
+      POSTGRES_DB: app
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+    ports:
+      # Solo en 127.0.0.1: la base no queda expuesta a la red local.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # Desde PostgreSQL 18 la imagen guarda los datos bajo /var/lib/postgresql/<versión>.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Correo de DESARROLLO (https://mailpit.axllent.org): recibe los emails que envía la aplicación
+  # (notifications.client.http.HttpEmailClient, por su API HTTP /api/v1/send) y los muestra en
+  # http://localhost:8025. No envía nada a internet. Sin volumen: los emails se pierden al pararlo.
+  mailpit:
+    image: axllent/mailpit:v1.35.0
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+
+volumes:
+  postgres-data:

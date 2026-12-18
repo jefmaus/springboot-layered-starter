@@ -1,0 +1,4 @@
+# La imagen solo necesita el jar que construyó Maven (ver Dockerfile). Todo lo demás queda fuera
+# del contexto de build: el build es más rápido y nada local (.env, logs, la base) entra por error.
+*
+!target/*.jar

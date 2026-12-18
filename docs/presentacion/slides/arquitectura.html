@@ -1,0 +1,25 @@
+<section id="arquitectura">
+<p class="eyebrow">Arquitectura</p>
+<h2>Capas organizadas <span class="mark">por funcionalidad</span></h2>
+<div style="display:flex;gap:56px">
+<div class="codebox" style="width:760px">
+<p class="code" style="white-space:pre">com.acme.app
+├── orders/         ← la de referencia
+│   ├── api/  controller/  dto/
+│   ├── service/  model/
+│   ├── repository/ (jpa/)  entity/
+│   ├── mapper/  exception/  config/
+│   └── job/  listener/  client/  demo/
+├── products/  notifications/
+├── users/
+└── shared/         lo común: no conoce
+                    a ninguna funcionalidad</p>
+</div>
+<div class="cards" style="flex:1;gap:24px">
+<div class="card" style="padding:28px 36px"><h3>Escritura</h3><p class="small">Controller → Service → el model aplica la regla → Repository → base de datos.</p></div>
+<div class="card" style="padding:28px 36px"><h3>Listados</h3><p class="small">Controller → Service → proyección JPQL → vista *Summary → DTO. No carga el agregado.</p></div>
+<div class="card" style="padding:28px 36px"><h3>Entre funcionalidades</h3><p class="small">Solo por la api de la otra: una interfaz para consultar o un evento para avisar.</p></div>
+</div>
+</div>
+<aside>Model rico y service delgado: las decisiones viven en el model, el service carga, aplica y guarda.</aside>
+</section>

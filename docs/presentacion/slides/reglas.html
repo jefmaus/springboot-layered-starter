@@ -1,0 +1,11 @@
+<section id="reglas" class="dark">
+<p class="eyebrow">16 reglas vigiladas por ArchUnit</p>
+<h2>Si una regla falla, se arregla <span class="mark">el código, no la regla</span></h2>
+<div class="cards cols-4">
+<div class="card"><p class="tag gold">Fronteras</p><p class="small">Una funcionalidad solo ve la api de otra. shared no conoce a ninguna. No hay ciclos.</p></div>
+<div class="card"><p class="tag gold">Capas</p><p class="small">El controller no ve el repository. La entity solo la ve el repository. El model es Java puro, sin setters.</p></div>
+<div class="card"><p class="tag gold">Permisos</p><p class="small">Todo endpoint lleva @PreAuthorize, y en el service lo que no entra por HTTP. Un solo estilo de permisos.</p></div>
+<div class="card"><p class="tag gold">Convenciones</p><p class="small">@Transactional solo en el service. Inyección por constructor. @Value prohibido. Un único manejador de errores.</p></div>
+</div>
+<p class="small" style="margin-top:48px;color:#D9D2C3">Romper una regla hace fallar el build. Cambiar una regla exige un ADR.</p>
+</section>

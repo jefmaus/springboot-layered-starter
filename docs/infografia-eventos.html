@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eventos en Spring: ApplicationEventPublisher + Spring Modulith</title>
+<style>
+  :root {
+    --bg: #f6f4ef;
+    --paper: #ffffff;
+    --ink: #1d2433;
+    --muted: #5d6677;
+    --line: #e2ded4;
+    --blue: #2f6fde;
+    --blue-soft: #e5eefc;
+    --violet: #7a4fd6;
+    --violet-soft: #efe8fc;
+    --amber: #c98512;
+    --amber-soft: #fbf1dc;
+    --green: #1f9d63;
+    --green-soft: #e1f5ea;
+    --red: #d1423a;
+    --red-soft: #fbe5e3;
+    --gray-soft: #eef0f3;
+    --code-bg: #1e2230;
+    --code-ink: #e6e9f2;
+    --radius: 14px;
+    --shadow: 0 1px 2px rgba(20, 24, 36, .06), 0 6px 20px rgba(20, 24, 36, .06);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+  }
+  code, pre, .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+  a { color: var(--blue); }
+
+  /* ---------- navegación ---------- */
+  nav.top {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(246, 244, 239, .92);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  nav.top .inner {
+    max-width: 1180px; margin: 0 auto; padding: 10px 20px;
+    display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+  }
+  nav.top b { margin-right: 10px; font-size: 14px; }
+  nav.top a {
+    font-size: 13px; text-decoration: none; color: var(--muted);
+    padding: 4px 10px; border-radius: 999px;
+  }
+  nav.top a:hover { background: var(--paper); color: var(--ink); }
+
+  main { max-width: 1180px; margin: 0 auto; padding: 0 20px 80px; }
+  section { padding: 56px 0 8px; }
+  h1 { font-size: clamp(30px, 4.6vw, 50px); line-height: 1.1; margin: 0 0 14px; letter-spacing: -.02em; }
+  h2 { font-size: clamp(24px, 3vw, 32px); margin: 0 0 6px; letter-spacing: -.01em; }
+  h3 { font-size: 18px; margin: 0 0 8px; }
+  .kicker {
+    font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--violet); margin-bottom: 8px;
+  }
+  .lead { font-size: 19px; color: var(--muted); max-width: 760px; margin: 0 0 26px; }
+  .card {
+    background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 22px;
+  }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  @media (max-width: 860px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+  .pill {
+    display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px;
+  }
+  .pill.blue { background: var(--blue-soft); color: var(--blue); }
+  .pill.violet { background: var(--violet-soft); color: var(--violet); }
+  .pill.green { background: var(--green-soft); color: var(--green); }
+  .pill.red { background: var(--red-soft); color: var(--red); }
+  .pill.amber { background: var(--amber-soft); color: var(--amber); }
+  .muted { color: var(--muted); }
+  .small { font-size: 14px; }
+
+  /* ---------- hero ---------- */
+  .hero { padding: 60px 0 10px; display: grid; grid-template-columns: 1.1fr .9fr; gap: 36px; align-items: center; }
+  @media (max-width: 900px) { .hero { grid-template-columns: 1fr; } }
+  .hero-eq {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; font-weight: 700;
+  }
+  .hero-eq .box { padding: 10px 14px; border-radius: 12px; font-size: 15px; }
+  .hero-eq .op { font-size: 22px; color: var(--muted); }
+  .tldr { margin-top: 24px; display: grid; gap: 10px; }
+  .tldr div { display: flex; gap: 10px; align-items: flex-start; }
+  .tldr span.n {
+    flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--ink); color: #fff; font-size: 13px; font-weight: 700;
+  }
+
+  /* animación del hero: altavoz + libreta */
+  .hero-anim { position: relative; height: 320px; }
+  .hero-anim svg { width: 100%; height: 100%; }
+  .wave { fill: none; stroke: var(--violet); stroke-width: 3; opacity: 0; animation: wave 2.4s infinite; }
+  .wave.w2 { animation-delay: .4s; }
+  .wave.w3 { animation-delay: .8s; }
+  @keyframes wave { 0% { opacity: 0; transform: scale(.6); } 30% { opacity: .9; } 100% { opacity: 0; transform: scale(1.25); } }
+  .flyenv { animation: fly 4.8s infinite ease-in-out; }
+  @keyframes fly {
+    0%, 8% { transform: translate(0, 0); opacity: 0; }
+    15% { opacity: 1; }
+    45% { transform: translate(190px, -70px); opacity: 1; }
+    55%, 100% { transform: translate(190px, -70px); opacity: 0; }
+  }
+  .flyenv2 { animation: fly2 4.8s infinite ease-in-out; }
+  @keyframes fly2 {
+    0%, 8% { transform: translate(0, 0); opacity: 0; }
+    15% { opacity: 1; }
+    45% { transform: translate(190px, 70px); opacity: 1; }
+    55%, 100% { transform: translate(190px, 70px); opacity: 0; }
+  }
+  .noteline { animation: write 4.8s infinite; stroke-dasharray: 60; stroke-dashoffset: 60; }
+  @keyframes write { 0%, 20% { stroke-dashoffset: 60; } 40%, 100% { stroke-dashoffset: 0; } }
+
+  /* ---------- problema ---------- */
+  .versus .bad { border-top: 5px solid var(--red); }
+  .versus .good { border-top: 5px solid var(--green); }
+  .mini-diagram { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
+  .node-s {
+    padding: 8px 12px; border-radius: 10px; font-weight: 700; font-size: 14px; border: 2px solid;
+  }
+  .node-s.o { border-color: var(--blue); background: var(--blue-soft); color: var(--blue); }
+  .node-s.n { border-color: var(--green); background: var(--green-soft); color: var(--green); }
+  .node-s.s { border-color: var(--violet); background: var(--violet-soft); color: var(--violet); }
+  .node-s.x { border-color: #b9bec9; background: var(--gray-soft); color: var(--muted); }
+  .arrow { color: var(--muted); font-weight: 700; }
+  ul.check { padding-left: 0; list-style: none; margin: 8px 0 0; }
+  ul.check li { padding-left: 26px; position: relative; margin: 6px 0; }
+  ul.check li::before { position: absolute; left: 0; font-weight: 700; }
+  ul.check li.y::before { content: "✓"; color: var(--green); }
+  ul.check li.n::before { content: "✗"; color: var(--red); }
+
+  /* ---------- observer ---------- */
+  .observer-stage {
+    position: relative; min-height: 330px; display: grid;
+    grid-template-columns: 1fr 1fr 1fr; align-items: center; gap: 10px;
+  }
+  @media (max-width: 760px) { .observer-stage { grid-template-columns: 1fr; } }
+  .obs-col { display: grid; gap: 14px; justify-items: center; z-index: 1; }
+  .obs-box {
+    width: 100%; max-width: 250px; padding: 14px; border-radius: 12px; border: 2px solid; text-align: center;
+    background: var(--paper);
+  }
+  .obs-box small { display: block; font-weight: 400; font-size: 12.5px; margin-top: 4px; color: var(--muted); }
+  .obs-box.subject { border-color: var(--blue); }
+  .obs-box.bus { border-color: var(--violet); background: var(--violet-soft); }
+  .obs-box.obs { border-color: var(--green); }
+  .obs-box.new { animation: pop .5s ease-out; border-style: dashed; }
+  @keyframes pop { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .obs-box.flash { animation: flash .9s ease-out; }
+  @keyframes flash { 0% { box-shadow: 0 0 0 0 rgba(31,157,99,.6); } 100% { box-shadow: 0 0 0 16px rgba(31,157,99,0); } }
+  .obs-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+  .obs-msg { margin-top: 12px; min-height: 26px; font-weight: 600; color: var(--green); }
+  #obsSvg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+  .obs-dot { fill: var(--violet); }
+
+  table.map { width: 100%; border-collapse: collapse; font-size: 15px; }
+  table.map th, table.map td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.map th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  table.map code { background: var(--gray-soft); padding: 1px 6px; border-radius: 6px; font-size: 13.5px; }
+
+  /* ---------- piezas ---------- */
+  .layers { display: grid; gap: 0; max-width: 820px; margin: 0 auto; }
+  .layer { padding: 18px 22px; border: 2px solid; position: relative; }
+  .layer + .layer { margin-top: -2px; }
+  .layer.l1 { border-color: var(--violet); background: var(--violet-soft); border-radius: 14px 14px 0 0; }
+  .layer.l2 { border-color: var(--blue); background: var(--blue-soft); }
+  .layer.l3 { border-color: var(--amber); background: var(--amber-soft); border-radius: 0 0 14px 14px; }
+  .layer .tag { position: absolute; right: 16px; top: 16px; }
+  .layer h3 { margin-bottom: 4px; }
+  .layer p { margin: 4px 0 0; }
+
+  .expander { margin-top: 18px; }
+  .ann-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
+  @media (max-width: 760px) { .ann-grid { grid-template-columns: 1fr; } }
+  .ann {
+    border: 2px solid var(--line); border-radius: 12px; padding: 14px; background: var(--paper);
+    cursor: pointer; transition: border-color .2s, transform .2s;
+  }
+  .ann:hover, .ann.on { border-color: var(--violet); transform: translateY(-2px); }
+  .ann code { font-size: 13px; font-weight: 700; color: var(--violet); }
+  .ann .what { font-weight: 700; margin-top: 6px; }
+  .ann .why { font-size: 14px; color: var(--muted); margin-top: 4px; display: none; }
+  .ann.on .why { display: block; }
+
+  /* ---------- simulador ---------- */
+  .sim { padding: 0; overflow: hidden; }
+  .sim-controls {
+    display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-end; padding: 18px 22px;
+    border-bottom: 1px solid var(--line); background: #fbfaf7;
+  }
+  .ctrl-group label.lbl { display: block; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--paper); flex-wrap: wrap; }
+  .seg button {
+    border: 0; background: transparent; padding: 8px 12px; font: inherit; font-size: 14px; cursor: pointer; color: var(--muted);
+  }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: var(--ink); color: #fff; }
+  .seg.mode button.on[data-mode="plain"] { background: var(--blue); }
+  .seg.mode button.on[data-mode="modulith"] { background: var(--violet); }
+  .btn {
+    border: 1px solid var(--line); background: var(--paper); border-radius: 10px; padding: 8px 14px;
+    font: inherit; font-size: 14px; cursor: pointer; font-weight: 600;
+  }
+  .btn:hover { border-color: var(--ink); }
+  .btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .player { display: flex; gap: 8px; margin-left: auto; align-items: center; }
+  .progress { font-size: 13px; color: var(--muted); min-width: 70px; text-align: right; }
+
+  .stage {
+    position: relative; padding: 48px 22px 18px;
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px;
+  }
+  @media (max-width: 1000px) { .stage { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 560px) { .stage { grid-template-columns: repeat(2, 1fr); } }
+  .stage.shake { animation: shake .6s; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-10px); } 40% { transform: translateX(10px); }
+    60% { transform: translateX(-6px); } 80% { transform: translateX(6px); }
+  }
+  .snode {
+    border: 2px solid var(--line); border-radius: 12px; padding: 12px 10px; background: var(--paper);
+    text-align: center; transition: border-color .3s, box-shadow .3s, opacity .3s; min-height: 150px;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .snode .ico { font-size: 28px; line-height: 1; }
+  .snode .nm { font-weight: 700; font-size: 14px; }
+  .snode .sub { font-size: 12px; color: var(--muted); }
+  .snode.active { box-shadow: 0 0 0 4px rgba(122, 79, 214, .18); }
+  .snode[data-id="admin"].active { border-color: var(--ink); }
+  .snode[data-id="service"].active { border-color: var(--blue); box-shadow: 0 0 0 4px rgba(47,111,222,.18); }
+  .snode[data-id="spring"].active { border-color: var(--violet); }
+  .snode[data-id="db"].active { border-color: var(--amber); box-shadow: 0 0 0 4px rgba(201,133,18,.2); }
+  .snode[data-id="listener"].active { border-color: var(--green); box-shadow: 0 0 0 4px rgba(31,157,99,.18); }
+  .snode[data-id="mail"].active { border-color: var(--green); box-shadow: 0 0 0 4px rgba(31,157,99,.18); }
+  .snode.dead { opacity: .35; }
+  .snode .stat { margin-top: auto; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--gray-soft); color: var(--muted); }
+  .stat.ok { background: var(--green-soft); color: var(--green); }
+  .stat.bad { background: var(--red-soft); color: var(--red); }
+  .stat.wait { background: var(--amber-soft); color: var(--amber); }
+
+  .dbtables { width: 100%; text-align: left; font-size: 11.5px; display: grid; gap: 6px; margin-top: 4px; }
+  .dbt { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .dbt .th { background: var(--amber-soft); color: #8a5a06; font-weight: 700; padding: 3px 7px; font-family: ui-monospace, Consolas, monospace; }
+  .dbt .tr { padding: 3px 7px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 6px; transition: background .3s; }
+  .dbt .tr.unc { border: 1px dashed var(--amber); background: #fffaf0; font-style: italic; }
+  .dbt .tr.new { animation: rowin .6s ease-out; }
+  @keyframes rowin { from { background: var(--amber-soft); } to { background: transparent; } }
+  .dbt .empty { padding: 3px 7px; color: var(--muted); font-style: italic; border-top: 1px solid var(--line); }
+  .st-PUBLISHED { color: var(--amber); font-weight: 700; }
+  .st-PROCESSING { color: var(--blue); font-weight: 700; }
+  .st-FAILED { color: var(--red); font-weight: 700; }
+  .st-RESUBMITTED { color: var(--violet); font-weight: 700; }
+  .st-PENDING { color: var(--amber); font-weight: 700; }
+  .st-CONFIRMED { color: var(--green); font-weight: 700; }
+
+  .envelope {
+    position: absolute; left: 0; top: 0; width: 46px; height: 34px; z-index: 5; pointer-events: none;
+    transition: transform .9s cubic-bezier(.5, 0, .2, 1), opacity .4s;
+    display: grid; place-items: center; font-size: 26px;
+    filter: drop-shadow(0 4px 6px rgba(0,0,0,.18));
+  }
+  .envelope .tagE {
+    position: absolute; top: -16px; white-space: nowrap; font-size: 10px; font-weight: 700;
+    background: var(--violet); color: #fff; padding: 1px 6px; border-radius: 6px;
+  }
+  .envelope.fail .tagE { background: var(--red); }
+  .envelope.req .tagE { background: var(--ink); }
+
+  .lanes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; padding: 0 22px 18px; }
+  @media (max-width: 860px) { .lanes { grid-template-columns: repeat(2, 1fr); } }
+  .lane { background: #fbfaf7; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  .lane .k { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .lane .v { font-weight: 700; font-size: 14px; margin-top: 2px; transition: color .3s; }
+  .v.ok { color: var(--green); } .v.bad { color: var(--red); } .v.wait { color: var(--amber); } .v.busy { color: var(--blue); } .v.none { color: var(--muted); }
+
+  .narr { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border-top: 1px solid var(--line); }
+  @media (max-width: 860px) { .narr { grid-template-columns: 1fr; } }
+  .narr .txt { padding: 20px 22px; }
+  .narr .txt h3 { font-size: 19px; }
+  .narr .txt .stepno { font-size: 12px; font-weight: 700; color: var(--violet); text-transform: uppercase; letter-spacing: .08em; }
+  .narr .txt p { margin: 6px 0 0; }
+  .codebox { background: var(--code-bg); color: var(--code-ink); padding: 16px 0; font-size: 13px; overflow-x: auto; }
+  .codebox .file { padding: 0 18px 8px; color: #9aa3b8; font-size: 12px; }
+  .codebox .ln { padding: 1px 18px; white-space: pre; border-left: 3px solid transparent; }
+  .codebox .ln.hl { background: rgba(122, 79, 214, .35); border-left-color: #b79cff; }
+  .verdict { margin: 0 22px 22px; padding: 14px 18px; border-radius: 12px; font-weight: 600; display: none; }
+  .verdict.show { display: block; animation: pop .4s ease-out; }
+  .verdict.good { background: var(--green-soft); color: #136b43; border: 1px solid #b6e3c9; }
+  .verdict.bad { background: var(--red-soft); color: #9b2a24; border: 1px solid #f2c2bd; }
+  .verdict.warn { background: var(--amber-soft); color: #7d5207; border: 1px solid #f0d9a6; }
+  .scenario-note { padding: 10px 22px; font-size: 14px; color: var(--muted); border-bottom: 1px solid var(--line); background: #fff; }
+
+  /* ---------- tabla de comparación ---------- */
+  .cmp-wrap { overflow-x: auto; }
+  table.cmp { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 15px; min-width: 820px; }
+  table.cmp th, table.cmp td { padding: 12px 12px; border-bottom: 1px solid var(--line); text-align: center; }
+  table.cmp th:first-child, table.cmp td:first-child { text-align: left; }
+  table.cmp thead th { font-size: 14px; vertical-align: bottom; }
+  table.cmp thead th small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+  table.cmp tbody tr { cursor: pointer; }
+  table.cmp tbody tr:hover td { background: #faf8f3; }
+  table.cmp td.y { color: var(--green); font-weight: 800; font-size: 18px; }
+  table.cmp td.n { color: var(--red); font-weight: 800; font-size: 18px; }
+  table.cmp td.m { color: var(--amber); font-weight: 700; font-size: 13px; }
+  table.cmp td.t { font-size: 13px; color: var(--muted); }
+  table.cmp .us { background: var(--violet-soft); }
+  table.cmp thead th.us { border-radius: 12px 12px 0 0; color: var(--violet); }
+  tr.detail td { text-align: left !important; background: #fbfaf7; font-size: 14px; color: var(--ink); cursor: default; }
+  .legend { font-size: 13px; color: var(--muted); margin-top: 10px; }
+
+  /* ---------- decisión ---------- */
+  .quiz { display: grid; gap: 12px; }
+  .q { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+  .q .yn { display: flex; gap: 6px; }
+  .q .yn button { border: 1px solid var(--line); background: var(--paper); border-radius: 8px; padding: 6px 14px; font: inherit; cursor: pointer; }
+  .q .yn button.on.si { background: var(--amber); color: #fff; border-color: var(--amber); }
+  .q .yn button.on.no { background: var(--green); color: #fff; border-color: var(--green); }
+  .answer { margin-top: 16px; padding: 18px; border-radius: 12px; font-size: 16px; transition: background .3s; }
+  .answer.mod { background: var(--violet-soft); border: 1px solid #d7c8f6; }
+  .answer.queue { background: var(--amber-soft); border: 1px solid #f0d9a6; }
+  .answer.idle { background: var(--gray-soft); color: var(--muted); }
+
+  .dual { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
+  @media (max-width: 860px) { .dual { grid-template-columns: 1fr; } }
+  .dualbox { border-radius: 12px; padding: 16px; border: 1px solid var(--line); background: var(--paper); }
+  .dualbox ol { margin: 8px 0 0; padding-left: 20px; }
+  .dualbox li { margin: 4px 0; }
+  .boom { color: var(--red); font-weight: 700; }
+
+  /* ---------- código ---------- */
+  pre.code {
+    background: var(--code-bg); color: var(--code-ink); border-radius: 12px; padding: 16px 18px; overflow-x: auto;
+    font-size: 13.5px; line-height: 1.6; margin: 10px 0 0;
+  }
+  pre.code .c { color: #8b94ab; font-style: italic; }
+  pre.code .a { color: #f2b56b; }
+  pre.code .k { color: #b79cff; }
+  pre.code .s { color: #8fd6a8; }
+  .filepath { font-size: 12.5px; color: var(--muted); font-family: ui-monospace, Consolas, monospace; }
+
+  /* ---------- tabla event_publication ---------- */
+  table.cols { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.cols td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.cols td:first-child { font-family: ui-monospace, Consolas, monospace; font-weight: 700; color: #8a5a06; white-space: nowrap; }
+  .lifecycle { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 16px 0 6px; }
+  .lifecycle .st { padding: 6px 12px; border-radius: 10px; font-weight: 700; font-size: 13px; border: 2px solid; background: var(--paper); }
+
+  /* ---------- reglas y chuleta ---------- */
+  .rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  @media (max-width: 900px) { .rules { grid-template-columns: 1fr; } }
+  .rule { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 16px; border-left: 5px solid var(--violet); }
+  .rule b { display: block; margin-bottom: 4px; }
+  .rule p { margin: 0; font-size: 14.5px; color: var(--muted); }
+
+  .cheat { background: var(--ink); color: #eef1f7; border-radius: 18px; padding: 30px; }
+  .cheat h2 { color: #fff; }
+  .cheat ol { margin: 14px 0 0; padding-left: 22px; display: grid; gap: 10px; font-size: 16.5px; }
+  .cheat code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; color: #d9ccff; }
+  .cheat li.aside { color: #9aa3b8; font-style: italic; }
+  .cheat li.aside b { color: #b4bccd; }
+  .cheat li.aside::marker { color: #9aa3b8; }
+  .cheat .aside-tag {
+    display: inline-block; font-style: normal; font-size: 11.5px; font-weight: 700; letter-spacing: .03em;
+    color: #f2b56b; border: 1px solid rgba(242,181,107,.5); border-radius: 6px; padding: 0 6px; margin-right: 4px;
+  }
+  .cheat .foot { margin-top: 20px; font-size: 13px; color: #a7afc2; }
+
+  footer { text-align: center; color: var(--muted); font-size: 13px; padding: 40px 0 0; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="top" aria-label="Secciones">
+  <div class="inner">
+    <b>Eventos en Spring</b>
+    <a href="#problema">1. El problema</a>
+    <a href="#observer">2. Es Observer</a>
+    <a href="#piezas">3. Las dos piezas</a>
+    <a href="#simulador">4. Simulador</a>
+    <a href="#tabla">5. La libreta</a>
+    <a href="#comparar">6. Comparación</a>
+    <a href="#colas">7. ¿Y una cola?</a>
+    <a href="#codigo">8. El código</a>
+    <a href="#chuleta">Chuleta</a>
+  </div>
+</nav>
+
+<main>
+
+<!-- =============================== HERO =============================== -->
+<header class="hero">
+  <div>
+    <div class="kicker">springboot-layered-starter · orders → notifications</div>
+    <h1>Un altavoz con memoria</h1>
+    <p class="lead">Cómo <b>orders</b> avisa que se confirmó una orden sin conocer a <b>notifications</b>, y por qué el aviso nunca se pierde.</p>
+    <div class="hero-eq">
+      <span class="box" style="background:var(--blue-soft);color:var(--blue)">ApplicationEventPublisher<br><small style="font-weight:400">el altavoz (viene en Spring)</small></span>
+      <span class="op">+</span>
+      <span class="box" style="background:var(--violet-soft);color:var(--violet)">Spring Modulith<br><small style="font-weight:400">la libreta (librería en el pom)</small></span>
+      <span class="op">=</span>
+      <span class="box" style="background:var(--green-soft);color:var(--green)">Observer confiable<br><small style="font-weight:400">sin servidor de colas</small></span>
+    </div>
+    <div class="tldr">
+      <div><span class="n">1</span><span><code>publishEvent(...)</code> es el <b>patrón Observer</b> que Spring ya trae hecho.</span></div>
+      <div><span class="n">2</span><span><b>Spring Modulith</b> apunta cada aviso en la tabla <code>event_publication</code>, junto con la orden.</span></div>
+      <div><span class="n">3</span><span>Entrega el aviso <b>después del commit</b>, en <b>otro hilo</b>, y <b>reintenta</b> lo que falla.</span></div>
+      <div><span class="n">4</span><span>No hace falta RabbitMQ ni Kafka: todo pasa <b>dentro de la misma aplicación</b>.</span></div>
+    </div>
+  </div>
+  <div class="hero-anim" aria-hidden="true">
+    <svg viewBox="0 0 440 320">
+      <!-- orders -->
+      <rect x="10" y="120" width="120" height="80" rx="14" fill="#e5eefc" stroke="#2f6fde" stroke-width="2.5"/>
+      <text x="70" y="155" text-anchor="middle" font-weight="700" fill="#2f6fde" font-size="15">orders</text>
+      <text x="70" y="176" text-anchor="middle" fill="#5d6677" font-size="11">OrderService</text>
+      <!-- altavoz -->
+      <g transform="translate(150,135)">
+        <path d="M0 12 h18 l22 -16 v52 l-22 -16 h-18z" fill="#7a4fd6"/>
+        <g style="transform-origin: 40px 20px">
+          <path class="wave" d="M50 4 q14 16 0 32" style="transform-origin: 40px 20px"/>
+          <path class="wave w2" d="M58 -4 q22 24 0 48" style="transform-origin: 40px 20px"/>
+          <path class="wave w3" d="M66 -12 q30 32 0 64" style="transform-origin: 40px 20px"/>
+        </g>
+      </g>
+      <!-- sobres -->
+      <g class="flyenv"><text x="200" y="170" font-size="26">✉️</text></g>
+      <g class="flyenv2"><text x="200" y="170" font-size="26">✉️</text></g>
+      <!-- notifications -->
+      <rect x="300" y="50" width="130" height="64" rx="14" fill="#e1f5ea" stroke="#1f9d63" stroke-width="2.5"/>
+      <text x="365" y="78" text-anchor="middle" font-weight="700" fill="#1f9d63" font-size="15">notifications</text>
+      <text x="365" y="97" text-anchor="middle" fill="#5d6677" font-size="11">envía el email</text>
+      <!-- libreta -->
+      <rect x="300" y="200" width="130" height="90" rx="10" fill="#fbf1dc" stroke="#c98512" stroke-width="2.5"/>
+      <text x="365" y="222" text-anchor="middle" font-weight="700" fill="#8a5a06" font-size="12">event_publication</text>
+      <line class="noteline" x1="318" y1="244" x2="412" y2="244" stroke="#c98512" stroke-width="3" stroke-linecap="round"/>
+      <line x1="318" y1="262" x2="390" y2="262" stroke="#e8cf9d" stroke-width="3" stroke-linecap="round"/>
+      <line x1="318" y1="278" x2="400" y2="278" stroke="#e8cf9d" stroke-width="3" stroke-linecap="round"/>
+      <text x="220" y="300" text-anchor="middle" fill="#5d6677" font-size="11">el aviso se oye… y queda apuntado</text>
+    </svg>
+  </div>
+</header>
+
+<!-- =============================== 1. PROBLEMA =============================== -->
+<section id="problema">
+  <div class="kicker">1 · El problema</div>
+  <h2>Confirmar una orden = guardar la orden + avisarle al cliente</h2>
+  <p class="lead">Guardar la orden es asunto de <b>orders</b>. Mandar el email es asunto de <b>notifications</b>. ¿Cómo se entera notifications sin que orders lo conozca?</p>
+
+  <div class="grid2 versus">
+    <div class="card bad">
+      <span class="pill red">Opción A · llamada directa</span>
+      <div class="mini-diagram">
+        <span class="node-s o">OrderService</span><span class="arrow">— llama a →</span><span class="node-s n">EmailService</span>
+      </div>
+      <pre class="code" style="margin-top:0"><span class="c">// orders conoce a notifications: acoplados</span>
+order.confirm();
+repository.save(order);
+<span class="k">emailService</span>.sendConfirmation(order); <span class="c">// ← y si falla?</span></pre>
+      <ul class="check">
+        <li class="n">orders tiene que conocer a notifications (rompe la regla 1 de ArchUnit).</li>
+        <li class="n">Si mañana también hay que facturar, hay que volver a tocar OrderService.</li>
+        <li class="n">Si el correo falla, falla la confirmación de la orden.</li>
+        <li class="n">El admin espera a que salga el email.</li>
+      </ul>
+    </div>
+    <div class="card good">
+      <span class="pill green">Opción B · evento (lo que usa la plantilla)</span>
+      <div class="mini-diagram">
+        <span class="node-s o">OrderService</span><span class="arrow">— avisa →</span><span class="node-s s">📣 Spring</span><span class="arrow">→</span><span class="node-s n">quien escuche</span>
+      </div>
+      <pre class="code" style="margin-top:0">order.confirm();
+repository.save(order);
+<span class="k">events</span>.publishEvent(<span class="k">new</span> OrderConfirmed(...)); <span class="c">// "pasó esto"</span></pre>
+      <ul class="check">
+        <li class="y">orders solo dice «se confirmó la orden». No sabe quién escucha.</li>
+        <li class="y">Agregar otro interesado no toca OrderService.</li>
+        <li class="y">Con Modulith: si el correo falla, la orden sigue confirmada y el email se reintenta.</li>
+        <li class="y">Con Modulith: el admin recibe su respuesta sin esperar el email.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- =============================== 2. OBSERVER =============================== -->
+<section id="observer">
+  <div class="kicker">2 · Sí, es el patrón Observer</div>
+  <h2>Spring ya trae el patrón Observer hecho</h2>
+  <p class="lead">En el patrón Observer, un <b>sujeto</b> avisa «pasó algo» y todos los <b>observadores</b> registrados reaccionan. <code>ApplicationEventPublisher</code> es exactamente eso, con una diferencia: <b>no tienes que registrar a nadie a mano</b>. Basta con poner una anotación de listener (<code>@ApplicationModuleListener</code> o <code>@EventListener</code>) en un método: el tipo de su parámetro dice qué eventos recibe.</p>
+
+  <div class="card">
+    <div class="observer-stage" id="obsStage">
+      <svg id="obsSvg"></svg>
+      <div class="obs-col">
+        <div class="obs-box subject" id="obsSubject"><b>OrderService</b><small>sujeto: publica <code>OrderConfirmed</code></small></div>
+      </div>
+      <div class="obs-col">
+        <div class="obs-box bus" id="obsBus"><b>📣 Spring</b><small>busca los métodos anotados como listener que reciben un <code>OrderConfirmed</code></small></div>
+      </div>
+      <div class="obs-col" id="obsList">
+        <div class="obs-box obs" data-obs="1"><b>OrderEventsListener</b><small>notifications → envía el email</small></div>
+      </div>
+    </div>
+    <div class="obs-actions">
+      <button class="btn primary" id="obsPublish">📣 Publicar OrderConfirmed</button>
+      <button class="btn" id="obsAdd">＋ Agregar otro observador</button>
+      <button class="btn" id="obsReset">Reiniciar</button>
+    </div>
+    <div class="obs-msg" id="obsMsg" aria-live="polite"></div>
+  </div>
+
+  <div class="card" style="margin-top:18px">
+    <h3>Observer clásico ↔ lo que usa Spring</h3>
+    <p class="muted small" style="margin:0 0 8px">«Clásico» = como lo define el libro <i>Design Patterns</i> (1994, la «Gang of Four»): la interfaz, la lista de observadores y el aviso a cada uno se programan a mano.</p>
+    <table class="map">
+      <thead><tr><th>Observer clásico (libro Gang of Four)</th><th>En Spring</th><th>En este proyecto</th></tr></thead>
+      <tbody>
+        <tr><td>Sujeto</td><td>Cualquier bean que tenga un <code>ApplicationEventPublisher</code></td><td><code>OrderService</code></td></tr>
+        <tr><td><code>notifyObservers(evento)</code></td><td><code>publisher.publishEvent(evento)</code></td><td><code>events.publishEvent(new OrderConfirmed(...))</code></td></tr>
+        <tr><td>Interfaz <code>Observer.update(...)</code></td><td>Cualquier método con <code>@EventListener</code></td><td><code>OrderEventsListener.on(OrderConfirmed)</code> con <code>@ApplicationModuleListener</code></td></tr>
+        <tr><td>Lista de observadores (<code>attach</code> / <code>detach</code>)</td><td>La arma Spring solo, al arrancar: los métodos con <b>anotación de listener</b>, agrupados por el <b>tipo de su parámetro</b></td><td>Nadie registra nada a mano</td></tr>
+        <tr><td>El mensaje</td><td>Cualquier objeto</td><td>El record <code>OrderConfirmed</code> de <code>orders/api</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- =============================== 3. PIEZAS =============================== -->
+<section id="piezas">
+  <div class="kicker">3 · Las dos piezas</div>
+  <h2>Una viene en Spring, la otra se agrega en el pom</h2>
+  <p class="lead">El código de <b>orders</b> solo ve la pieza de abajo. La de arriba se mete en medio sin que orders se entere.</p>
+
+  <div class="layers">
+    <div class="layer l1">
+      <span class="pill violet tag">librería aparte · pom.xml</span>
+      <h3>🗒️ Spring Modulith (la libreta)</h3>
+      <p>Librería oficial del equipo de Spring. Se agrega con <code>spring-modulith-events-api</code>, <code>-jdbc</code> y <code>-jackson</code>. Intercepta cada <code>publishEvent</code> y:</p>
+      <ul class="check" style="margin-top:6px">
+        <li class="y">guarda el aviso en <code>event_publication</code>, en la <b>misma transacción</b> que la orden (<code>-jdbc</code>);</li>
+        <li class="y">lo convierte a JSON para poder rearmarlo después (<code>-jackson</code>);</li>
+        <li class="y">lo entrega <b>después del commit</b>, en <b>otro hilo</b> (<code>@ApplicationModuleListener</code>, de <code>-api</code>);</li>
+        <li class="y">borra la fila si salió bien y la deja <b>FAILED</b> si falló, para reintentarla.</li>
+      </ul>
+    </div>
+    <div class="layer l2">
+      <span class="pill blue tag">viene en Spring · spring-context</span>
+      <h3>📣 ApplicationEventPublisher (el altavoz)</h3>
+      <p>Una <b>interfaz</b> de Spring, no una librería. Spring la inyecta en el constructor de <code>OrderService</code>. Sola, llama a los observadores <b>en el acto, en el mismo hilo y dentro de la misma transacción</b>, y no guarda nada.</p>
+    </div>
+    <div class="layer l3">
+      <span class="pill amber tag">tu base de datos</span>
+      <h3>🐘 PostgreSQL</h3>
+      <p>Las tablas <code>orders</code> y <code>event_publication</code> (creada por la migración <code>V1</code>) viven en la misma base. Por eso la orden y el aviso pueden guardarse juntos.</p>
+    </div>
+  </div>
+
+  <div class="card expander">
+    <h3><code>@ApplicationModuleListener</code> = tres anotaciones de Spring en una</h3>
+    <p class="muted small" style="margin:0">Toca cada una para ver qué resuelve.</p>
+    <div class="ann-grid">
+      <div class="ann" tabindex="0"><code>@TransactionalEventListener</code><div class="what">Después del commit</div><div class="why">Si la orden no se llega a guardar (rollback), el aviso no se entrega. Nunca sale un email de una orden que no existe.</div></div>
+      <div class="ann" tabindex="0"><code>@Async</code><div class="what">En otro hilo</div><div class="why">La petición del admin termina ya. El email se envía en paralelo y no le hace esperar. Por eso el listener usa <code>RunAs.system</code>: en otro hilo no hay usuario.</div></div>
+      <div class="ann" tabindex="0"><code>@Transactional(propagation = …)</code><div class="what">Su propia transacción</div><div class="why">Por defecto abre una transacción nueva. En este proyecto se usa <code>NOT_SUPPORTED</code> (sin transacción), porque el listener llama a un servicio externo y no conviene tener una conexión de la base abierta mientras espera.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- =============================== 4. SIMULADOR =============================== -->
+<section id="simulador">
+  <div class="kicker">4 · Simulador paso a paso</div>
+  <h2>Mira qué pasa cuando el admin confirma una orden</h2>
+  <p class="lead">Elige <b>con o sin Modulith</b> y <b>qué sale mal</b>. Avanza con los botones o con las flechas ← → del teclado.</p>
+
+  <div class="card sim">
+    <div class="sim-controls">
+      <div class="ctrl-group">
+        <label class="lbl">Cómo está armado</label>
+        <div class="seg mode" role="group" aria-label="Modo">
+          <button data-mode="plain">📣 Solo ApplicationEventPublisher</button>
+          <button data-mode="modulith" class="on">📣 + 🗒️ Spring Modulith</button>
+        </div>
+      </div>
+      <div class="ctrl-group">
+        <label class="lbl">Qué pasa</label>
+        <div class="seg scen" role="group" aria-label="Escenario">
+          <button data-scen="ok" class="on">✅ Todo bien</button>
+          <button data-scen="mailfail">📭 Falla el email</button>
+          <button data-scen="crash">💥 Se cae la app</button>
+          <button data-scen="txfail">↩️ Falla el commit</button>
+        </div>
+      </div>
+      <div class="player">
+        <button class="btn" id="prev" aria-label="Paso anterior">←</button>
+        <button class="btn primary" id="play">▶ Reproducir</button>
+        <button class="btn" id="next" aria-label="Paso siguiente">→</button>
+        <button class="btn" id="reset">↺</button>
+        <span class="progress" id="progress"></span>
+      </div>
+    </div>
+    <div class="scenario-note" id="scenNote"></div>
+
+    <div class="stage" id="stage">
+      <div class="snode" data-id="admin"><div class="ico">🧑‍💼</div><div class="nm">Admin</div><div class="sub">Postman</div><div class="stat" id="st-admin">—</div></div>
+      <div class="snode" data-id="service"><div class="ico">📦</div><div class="nm">OrderService</div><div class="sub">orders</div><div class="stat" id="st-service">—</div></div>
+      <div class="snode" data-id="spring"><div class="ico" id="springIco">📣</div><div class="nm" id="springName">Spring</div><div class="sub" id="springSub">altavoz</div><div class="stat" id="st-spring">—</div></div>
+      <div class="snode" data-id="db"><div class="ico">🐘</div><div class="nm">PostgreSQL</div>
+        <div class="dbtables">
+          <div class="dbt"><div class="th">orders</div><div class="tr" id="orderRow"><span>7f3a</span><span id="orderStatus" class="st-PENDING">PENDING</span></div></div>
+          <div class="dbt"><div class="th">event_publication</div><div id="evRows"></div></div>
+        </div>
+      </div>
+      <div class="snode" data-id="listener"><div class="ico">👂</div><div class="nm">OrderEventsListener</div><div class="sub">notifications</div><div class="stat" id="st-listener">—</div></div>
+      <div class="snode" data-id="mail"><div class="ico">📬</div><div class="nm">Correo</div><div class="sub">Mailpit :8025</div><div class="stat" id="st-mail">sin email</div></div>
+      <div class="envelope" id="env" style="opacity:0"><span class="tagE" id="envTag">OrderConfirmed</span><span id="envIco">✉️</span></div>
+    </div>
+
+    <div class="lanes">
+      <div class="lane"><div class="k">Hilo de la petición</div><div class="v none" id="ln-req">—</div></div>
+      <div class="lane"><div class="k">Otro hilo</div><div class="v none" id="ln-async">—</div></div>
+      <div class="lane"><div class="k">Transacción</div><div class="v none" id="ln-tx">—</div></div>
+      <div class="lane"><div class="k">Respuesta al admin</div><div class="v none" id="ln-admin">—</div></div>
+      <div class="lane"><div class="k">Email al cliente</div><div class="v none" id="ln-mail">—</div></div>
+    </div>
+
+    <div class="narr">
+      <div class="txt" aria-live="polite">
+        <div class="stepno" id="stepNo"></div>
+        <h3 id="stepTitle"></h3>
+        <p id="stepText"></p>
+      </div>
+      <div class="codebox" id="codeBox"></div>
+    </div>
+    <div class="verdict" id="verdict"></div>
+  </div>
+</section>
+
+<!-- =============================== 5. TABLA =============================== -->
+<section id="tabla">
+  <div class="kicker">5 · La libreta por dentro</div>
+  <h2>La tabla <code>event_publication</code></h2>
+  <p class="lead">Una fila <b>por cada listener</b> que debe recibir el aviso. Si mañana hay dos listeners de <code>OrderConfirmed</code>, cada confirmación escribe dos filas, y cada una se reintenta por su lado.</p>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>Columnas (migración V1)</h3>
+      <table class="cols">
+        <tr><td>id</td><td>Id de esta publicación.</td></tr>
+        <tr><td>listener_id</td><td>A quién hay que entregárselo (el método del listener).</td></tr>
+        <tr><td>event_type</td><td>La clase del evento: <code>com.example.app.orders.api.OrderConfirmed</code>.</td></tr>
+        <tr><td>serialized_event</td><td>El evento en JSON. Con esto se rearma para reintentar.</td></tr>
+        <tr><td>publication_date</td><td>Cuándo se publicó.</td></tr>
+        <tr><td>status</td><td>En qué va (abajo).</td></tr>
+        <tr><td>completion_attempts</td><td>Cuántas veces se intentó. El job para en 10.</td></tr>
+        <tr><td>last_resubmission_date</td><td>Último reintento.</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>La vida de una fila</h3>
+      <div class="lifecycle">
+        <span class="st" style="border-color:var(--amber);color:var(--amber)">PUBLISHED</span><span class="arrow">→</span>
+        <span class="st" style="border-color:var(--blue);color:var(--blue)">PROCESSING</span><span class="arrow">→</span>
+        <span class="st" style="border-color:var(--green);color:var(--green)">🗑️ se borra</span>
+      </div>
+      <p class="small muted" style="margin:0 0 8px">Camino feliz. La fila se <b>borra de <code>event_publication</code></b> porque <code>spring.modulith.events.completion-mode: delete</code> (en <code>application.yml</code>). La orden no se toca: sigue en <code>orders</code> como CONFIRMED. La tabla solo guarda lo que está pendiente o falló.</p>
+      <p class="small muted" style="margin:0 0 14px">Con <code>completion-mode: update</code>, la fila no se borraría: quedaría con <code>status = COMPLETED</code> y su <code>completion_date</code>, y la tabla crecería para siempre.</p>
+      <div class="lifecycle">
+        <span class="st" style="border-color:var(--blue);color:var(--blue)">PROCESSING</span><span class="arrow">→</span>
+        <span class="st" style="border-color:var(--red);color:var(--red)">FAILED</span><span class="arrow">→</span>
+        <span class="st" style="border-color:var(--violet);color:var(--violet)">RESUBMITTED</span><span class="arrow">→</span>
+        <span class="st" style="border-color:var(--green);color:var(--green)">🗑️</span>
+      </div>
+      <p class="small muted" style="margin:0 0 14px">El listener lanzó una excepción. <code>FailedEventResubmissionJob</code> la reintenta cada 5 min (solo las que fallaron hace más de 1 min, hasta 10 intentos).</p>
+      <div class="lifecycle">
+        <span class="st" style="border-color:var(--blue);color:var(--blue)">PROCESSING</span><span class="arrow">— 💥 5 min sin terminar →</span>
+        <span class="st" style="border-color:var(--red);color:var(--red)">FAILED</span>
+      </div>
+      <p class="small muted" style="margin:0">La app se cayó a mitad. Pasados 5 min (<code>spring.modulith.events.staleness</code>), Modulith la da por fallida y el job la reintenta.</p>
+      <pre class="code"><span class="c">-- Ver lo que falló (docker compose exec postgres psql -U app)</span>
+<span class="k">select</span> event_type, status, completion_attempts
+<span class="k">from</span> event_publication <span class="k">where</span> status = <span class="s">'FAILED'</span>;</pre>
+    </div>
+  </div>
+</section>
+
+<!-- =============================== 6. COMPARACIÓN =============================== -->
+<section id="comparar">
+  <div class="kicker">6 · Comparación</div>
+  <h2>Observer a mano vs. Spring vs. Spring + Modulith vs. una cola</h2>
+  <p class="lead">Toca una fila para ver la explicación.</p>
+
+  <div class="card cmp-wrap">
+    <table class="cmp" id="cmp">
+      <thead>
+        <tr>
+          <th></th>
+          <th>Observer a mano<small>tu interfaz + tu lista</small></th>
+          <th>Solo ApplicationEventPublisher<small>@EventListener</small></th>
+          <th class="us">Spring + Modulith<small>lo que usa la plantilla</small></th>
+          <th>Cola de mensajes<small>RabbitMQ, Kafka…</small></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr data-d="Las cuatro opciones desacoplan: orders solo publica «pasó esto». La diferencia está en lo que pasa después.">
+          <td>orders no conoce a notifications</td><td class="y">✓</td><td class="y">✓</td><td class="y us">✓</td><td class="y">✓</td></tr>
+        <tr data-d="Con Observer a mano escribes la interfaz, la lista de observadores y el registro. Spring ya lo hace: basta con anotar el método. Modulith es una dependencia más en el pom. Una cola es un producto aparte que hay que instalar.">
+          <td>Ya viene hecho</td><td class="n">✗</td><td class="y">✓</td><td class="y us">✓</td><td class="m">otro servidor</td></tr>
+        <tr data-d="Si el aviso sale antes del commit y luego la transacción falla, el cliente recibe un email de una orden que no existe. Spring lo resuelve con @TransactionalEventListener; Modulith lo hace siempre. Con una cola, enviar el mensaje y guardar en la base son dos cosas distintas: si una falla y la otra no, quedan desincronizadas (necesitarías igual una tabla tipo outbox, que es justo lo que hace Modulith).">
+          <td>Avisa solo si la orden se guardó (después del commit)</td><td class="n">✗</td><td class="m">si lo configuras</td><td class="y us">✓</td><td class="m">necesita outbox</td></tr>
+        <tr data-d="Sin otro hilo, el admin espera a que el servidor de correo responda. Con @Async (que @ApplicationModuleListener ya trae) la respuesta sale de inmediato.">
+          <td>El admin no espera al email (otro hilo)</td><td class="n">✗</td><td class="m">con @Async</td><td class="y us">✓</td><td class="y">✓</td></tr>
+        <tr data-d="Un aviso que solo vive en memoria se pierde si la app se reinicia. Modulith lo guarda en event_publication; una cola lo guarda en el broker.">
+          <td>El aviso sobrevive a una caída</td><td class="n">✗</td><td class="n">✗</td><td class="y us">✓</td><td class="y">✓</td></tr>
+        <tr data-d="Modulith deja la fila FAILED y FailedEventResubmissionJob la reintenta. Una cola reintenta y tiene colas de mensajes muertos. A mano tendrías que programarlo todo.">
+          <td>Reintenta lo que falla</td><td class="n">✗</td><td class="n">✗</td><td class="y us">✓</td><td class="y">✓</td></tr>
+        <tr data-d="Modulith solo necesita una tabla en la base que ya tienes. Una cola es un servidor más: instalarlo, asegurarlo, vigilarlo, respaldarlo y pagarlo.">
+          <td>Infraestructura extra</td><td class="t">ninguna</td><td class="t">ninguna</td><td class="t us">1 tabla en tu base</td><td class="t">un servidor más</td></tr>
+        <tr data-d="Aquí gana la cola: otra aplicación, en otro lenguaje o en otro servidor, puede suscribirse. Los eventos de Modulith solo los oye la misma aplicación (aunque Modulith puede reenviarlos a Kafka o RabbitMQ si algún día hace falta).">
+          <td>Otra aplicación puede escuchar</td><td class="n">✗</td><td class="n">✗</td><td class="n us">✗ *</td><td class="y">✓</td></tr>
+        <tr data-d="Una cola reparte miles de mensajes por segundo entre muchos consumidores. Modulith está pensado para avisos entre las partes de una misma aplicación, no para ese volumen.">
+          <td>Volumen muy alto y muchos consumidores</td><td class="n">✗</td><td class="n">✗</td><td class="m us">moderado</td><td class="y">✓</td></tr>
+        <tr data-d="El evento es un objeto Java normal (un record) y el listener un método normal. Se prueba con un test de integración, sin levantar ningún broker.">
+          <td>Fácil de probar</td><td class="y">✓</td><td class="y">✓</td><td class="y us">✓</td><td class="m">hay que levantar el broker</td></tr>
+      </tbody>
+    </table>
+    <div class="legend">* Modulith puede publicar los mismos eventos hacia Kafka o RabbitMQ (externalización) sin cambiar el código de orders.</div>
+  </div>
+</section>
+
+<!-- =============================== 7. COLAS =============================== -->
+<section id="colas">
+  <div class="kicker">7 · ¿Y por qué no una cola?</div>
+  <h2>Porque aquí todos los que escuchan viven en la misma aplicación</h2>
+  <p class="lead">Una cola sirve para que <b>sistemas distintos</b> se hablen. Dentro de una sola aplicación, la tabla de tu propia base hace el mismo trabajo sin un servidor más.</p>
+
+  <div class="dual">
+    <div class="dualbox">
+      <span class="pill violet">Con Modulith: una sola transacción</span>
+      <ol>
+        <li>Guardar la orden en <code>orders</code>.</li>
+        <li>Guardar el aviso en <code>event_publication</code>.</li>
+        <li><b>Un solo commit:</b> se guardan las dos cosas o ninguna.</li>
+      </ol>
+      <p class="small muted">Imposible quedar con orden sin aviso, o con aviso sin orden.</p>
+    </div>
+    <div class="dualbox">
+      <span class="pill amber">Con una cola: dos sistemas</span>
+      <ol>
+        <li>Guardar la orden en PostgreSQL.</li>
+        <li>Enviar el mensaje a RabbitMQ.</li>
+        <li><span class="boom">Si el paso 2 falla después del 1</span>, la orden quedó sin aviso. <span class="boom">Si envías primero y la base falla</span>, el cliente recibe un email de una orden que no existe.</li>
+      </ol>
+      <p class="small muted">Para evitarlo se usa… una tabla de «bandeja de salida» (outbox) en tu base. Es decir, lo que ya hace Modulith.</p>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:18px">
+    <h3>¿Necesito una cola? Responde y lo ves</h3>
+    <div class="quiz" id="quiz">
+      <div class="q" data-q="1"><span>¿Otra aplicación (otro servicio, otro equipo, otro lenguaje) necesita enterarse de estos avisos?</span><span class="yn"><button class="si">Sí</button><button class="no">No</button></span></div>
+      <div class="q" data-q="2"><span>¿Hablamos de miles de mensajes por segundo, o de repartir el trabajo entre muchos consumidores?</span><span class="yn"><button class="si">Sí</button><button class="no">No</button></span></div>
+      <div class="q" data-q="3"><span>¿Las partes que hablan se despliegan por separado (microservicios)?</span><span class="yn"><button class="si">Sí</button><button class="no">No</button></span></div>
+    </div>
+    <div class="answer idle" id="answer" aria-live="polite">Responde las tres preguntas.</div>
+  </div>
+</section>
+
+<!-- =============================== 8. CÓDIGO =============================== -->
+<section id="codigo">
+  <div class="kicker">8 · El código real</div>
+  <h2>Tres archivos y nada más</h2>
+  <p class="lead">Esto es todo lo que se escribe. El resto lo hacen Spring y Modulith.</p>
+
+  <div class="grid3">
+    <div class="card">
+      <span class="pill blue">1 · Publicar</span>
+      <div class="filepath" style="margin-top:8px">orders/service/OrderService.java</div>
+<pre class="code"><span class="a">@Transactional</span>
+<span class="k">public</span> OrderResponse confirmOrder(UUID id) {
+  Order order = load(id);
+  order.confirm();
+  orderRepository.save(order);
+  <span class="c">// se guarda en esta transacción,</span>
+  <span class="c">// se entrega después del commit</span>
+  events.publishEvent(<span class="k">new</span> OrderConfirmed(
+      order.id().value(),
+      order.customerId(),
+      order.total(), now()));
+  <span class="k">return</span> OrderMapper.toResponse(order);
+}</pre>
+    </div>
+    <div class="card">
+      <span class="pill violet">2 · El aviso (contrato)</span>
+      <div class="filepath" style="margin-top:8px">orders/api/OrderConfirmed.java</div>
+<pre class="code"><span class="c">// Nombre en pasado. Lleva ids,</span>
+<span class="c">// no entities. Trae lo que el</span>
+<span class="c">// listener necesita.</span>
+<span class="k">public record</span> OrderConfirmed(
+    UUID orderId,
+    String customerId,
+    Money total,
+    Instant confirmedAt) {}</pre>
+      <p class="small muted">Está en <code>api</code> porque es lo único de orders que notifications puede ver.</p>
+    </div>
+    <div class="card">
+      <span class="pill green">3 · Escuchar</span>
+      <div class="filepath" style="margin-top:8px">notifications/listener/OrderEventsListener.java</div>
+<pre class="code"><span class="a">@ApplicationModuleListener</span>(
+    propagation = Propagation.NOT_SUPPORTED)
+<span class="k">public void</span> on(OrderConfirmed event) {
+  <span class="c">// otro hilo: no hay usuario,</span>
+  <span class="c">// se ejecuta como "system"</span>
+  RunAs.system(() -&gt;
+    notificationService
+      .notifyOrderConfirmed(event));
+}</pre>
+      <p class="small muted"><code>@ApplicationModuleListener</code> lo convierte en listener; el tipo del parámetro (<code>OrderConfirmed</code>) dice qué eventos recibe.</p>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:18px">
+    <span class="pill amber">Y el que reintenta</span>
+    <div class="filepath" style="margin-top:8px">shared/job/FailedEventResubmissionJob.java · cada <code>app.events.resubmission.interval</code> (5 min)</div>
+<pre class="code">failedEvents.resubmit(ResubmissionOptions.defaults()
+    .withMinAge(settings.minAge())          <span class="c">// solo las que fallaron hace más de 1 min</span>
+    .withBatchSize(settings.batchSize())    <span class="c">// de a 100</span>
+    .withFilter(p -&gt; p.getCompletionAttempts() &lt; settings.maxAttempts())); <span class="c">// hasta 10 intentos</span></pre>
+  </div>
+
+  <h3 style="margin-top:34px">Reglas para que esto no se rompa</h3>
+  <div class="rules">
+    <div class="rule"><b>El listener tolera duplicados</b><p>Un reintento puede entregar el mismo evento dos veces (si la app se cayó justo después de enviar el email). Entrega «al menos una vez».</p></div>
+    <div class="rule"><b>Eventos en pasado</b><p><code>OrderConfirmed</code>, <code>OrderCancelled</code>: cuentan algo que ya pasó, no piden que pase algo.</p></div>
+    <div class="rule"><b>Ids, no entities</b><p>El evento se guarda como JSON. Lleva datos simples, nunca objetos de JPA.</p></div>
+    <div class="rule"><b>Solo se agregan campos</b><p>Renombrar, mover o quitar un campo rompe los eventos pendientes guardados en la tabla. Agregar uno, no.</p></div>
+    <div class="rule"><b>Publicar después de save</b><p>Dentro del mismo método <code>@Transactional</code>, para que orden y aviso compartan el commit.</p></div>
+    <div class="rule"><b>Nadie llama al listener</b><p>Lo invoca Spring. ArchUnit prohíbe que otra clase lo use.</p></div>
+  </div>
+</section>
+
+<!-- =============================== CHULETA =============================== -->
+<section id="chuleta">
+  <div class="cheat">
+    <div class="kicker" style="color:#c9b6ff">Chuleta</div>
+    <h2>Todo en siete líneas</h2>
+    <ol>
+      <li><code>ApplicationEventPublisher</code> es una <b>interfaz de Spring</b> (no una librería): el patrón <b>Observer</b> ya hecho.</li>
+      <li><code>publishEvent(evento)</code> = «pasó esto». Lo reciben los métodos marcados con <code>@ApplicationModuleListener</code> cuyo parámetro es de ese tipo (<code>on(OrderConfirmed event)</code>). La anotación lo hace listener; el tipo dice qué escucha.</li>
+      <li class="aside"><span class="aside-tag">Aclaración · sin Modulith (no es el caso del proyecto)</span> Solo, el altavoz entrega <b>en el acto, en el mismo hilo y sin guardar nada</b>: si el email falla, falla la orden.</li>
+      <li><b>Spring Modulith</b> es una librería que apunta cada aviso en <code>event_publication</code>, <b>en la misma transacción</b> que la orden.</li>
+      <li>Después del commit lo entrega <b>desde memoria, en otro hilo</b>. Si sale bien, borra la fila; si falla, la deja <b>FAILED</b>.</li>
+      <li><code>FailedEventResubmissionJob</code> lee las filas FAILED y las vuelve a entregar. La base solo se lee para reintentar.</li>
+      <li>No es una cola porque todo vive en <b>la misma aplicación</b>. Una cola, cuando otra aplicación tenga que escuchar.</li>
+    </ol>
+    <div class="foot">Ver también: ADR 0007 (docs/adr) · application.yml (spring.modulith.events, app.events.resubmission) · migración V1.</div>
+  </div>
+</section>
+
+<footer>springboot-layered-starter · infografía de eventos de envio de notificaciones</footer>
+</main>
+
+<script>
+(() => {
+  /* =========================== OBSERVER =========================== */
+  const obsStage = document.getElementById('obsStage');
+  const obsSvg = document.getElementById('obsSvg');
+  const obsList = document.getElementById('obsList');
+  const obsMsg = document.getElementById('obsMsg');
+  const extra = [
+    ['BillingListener', 'facturación → genera la factura'],
+    ['LoyaltyListener', 'puntos → suma puntos al cliente'],
+    ['AnalyticsListener', 'métricas → cuenta ventas'],
+  ];
+  let added = 0;
+
+  function center(el, ref) {
+    const r = el.getBoundingClientRect(), b = ref.getBoundingClientRect();
+    return { x: r.left - b.left + r.width / 2, y: r.top - b.top + r.height / 2, l: r.left - b.left, r: r.right - b.left };
+  }
+  function drawObsLines() {
+    const sub = center(document.getElementById('obsSubject'), obsStage);
+    const bus = center(document.getElementById('obsBus'), obsStage);
+    const vertical = getComputedStyle(obsStage).gridTemplateColumns.split(' ').length === 1;
+    let html = '';
+    const line = (a, b) => vertical
+      ? `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#cbbcf0" stroke-width="2.5" stroke-dasharray="6 5"/>`
+      : `<path d="M${a.r} ${a.y} C ${(a.r + b.l) / 2} ${a.y}, ${(a.r + b.l) / 2} ${b.y}, ${b.l} ${b.y}" fill="none" stroke="#cbbcf0" stroke-width="2.5" stroke-dasharray="6 5"/>`;
+    html += line(sub, bus);
+    obsList.querySelectorAll('.obs-box').forEach(o => { html += line(bus, center(o, obsStage)); });
+    obsSvg.innerHTML = html;
+  }
+  function animateDot(a, b, delay) {
+    return new Promise(res => setTimeout(() => {
+      const ns = 'http://www.w3.org/2000/svg';
+      const c = document.createElementNS(ns, 'circle');
+      c.setAttribute('r', 8); c.setAttribute('class', 'obs-dot');
+      obsSvg.appendChild(c);
+      const t0 = performance.now(), dur = 650;
+      (function step(t) {
+        const k = Math.min(1, (t - t0) / dur), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        c.setAttribute('cx', a.x + (b.x - a.x) * e); c.setAttribute('cy', a.y + (b.y - a.y) * e);
+        if (k < 1) requestAnimationFrame(step); else { c.remove(); res(); }
+      })(t0);
+    }, delay));
+  }
+  async function publishObs() {
+    const subEl = document.getElementById('obsSubject'), busEl = document.getElementById('obsBus');
+    const sub = center(subEl, obsStage), bus = center(busEl, obsStage);
+    obsMsg.textContent = 'OrderService publica… Spring busca quién recibe un OrderConfirmed…';
+    await animateDot(sub, bus, 0);
+    busEl.classList.remove('flash'); void busEl.offsetWidth; busEl.classList.add('flash');
+    const boxes = [...obsList.querySelectorAll('.obs-box')];
+    await Promise.all(boxes.map((o, i) => animateDot(bus, center(o, obsStage), i * 120).then(() => {
+      o.classList.remove('flash'); void o.offsetWidth; o.classList.add('flash');
+    })));
+    obsMsg.textContent = `Lo recibieron ${boxes.length} observador${boxes.length > 1 ? 'es' : ''}. OrderService no sabe cuántos son ni quiénes.`;
+  }
+  document.getElementById('obsPublish').onclick = publishObs;
+  document.getElementById('obsAdd').onclick = () => {
+    if (added >= extra.length) { obsMsg.textContent = 'Ya hay bastantes 🙂. Publica para ver cómo les llega a todos.'; return; }
+    const [n, d] = extra[added++];
+    const div = document.createElement('div');
+    div.className = 'obs-box obs new';
+    div.innerHTML = `<b>${n}</b><small>${d}</small>`;
+    obsList.appendChild(div);
+    drawObsLines();
+    obsMsg.textContent = `Nuevo observador: solo se escribió un método que recibe OrderConfirmed. OrderService: 0 líneas cambiadas.`;
+  };
+  document.getElementById('obsReset').onclick = () => {
+    obsList.querySelectorAll('.obs-box.new').forEach(e => e.remove());
+    added = 0; obsMsg.textContent = ''; drawObsLines();
+  };
+
+  /* ====================== @ApplicationModuleListener ====================== */
+  document.querySelectorAll('.ann').forEach(a => {
+    const t = () => a.classList.toggle('on');
+    a.addEventListener('click', t);
+    a.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); t(); } });
+  });
+
+  /* =========================== SIMULADOR =========================== */
+  const C = {
+    req: { file: 'Postman · requests.http', lines: ['>POST /api/orders/7f3a/confirm', ' Authorization: Bearer {{adminToken}}'] },
+    save: { file: 'orders/service/OrderService.java', lines: [
+      ' @Transactional',
+      ' public OrderResponse confirmOrder(UUID id) {',
+      '     Order order = load(id);',
+      '>    order.confirm();               // la regla la aplica el model',
+      '>    orderRepository.save(order);   // todavía sin commit',
+      '     events.publishEvent(new OrderConfirmed(...));',
+      '     return OrderMapper.toResponse(order);',
+      ' }'] },
+    publish: { file: 'orders/service/OrderService.java', lines: [
+      '     orderRepository.save(order);',
+      '>    events.publishEvent(new OrderConfirmed(',
+      '>        order.id().value(), order.customerId(), order.total(), now()));',
+      '     return OrderMapper.toResponse(order);'] },
+    insert: { file: 'lo que hace Modulith por dentro (SQL)', lines: [
+      '>insert into event_publication',
+      '>  (id, listener_id, event_type, serialized_event, publication_date, status)',
+      ' values (..., \'...OrderEventsListener.on(OrderConfirmed)\',',
+      '         \'com.example.app.orders.api.OrderConfirmed\',',
+      '         \'{"orderId":"7f3a…","customerId":"…","total":…}\', now(), \'PUBLISHED\');',
+      ' -- misma transacción que la orden'] },
+    commit: { file: 'fin de confirmOrder (@Transactional)', lines: [
+      '     return OrderMapper.toResponse(order);',
+      '>}  // ← aquí Spring hace COMMIT: orders + event_publication juntas'] },
+    rollback: { file: 'fin de confirmOrder (@Transactional)', lines: [
+      '>}  // ← excepción: Spring hace ROLLBACK',
+      ' // se deshace TODO lo de esta transacción'] },
+    plainListener: { file: 'listener «puro» de Spring (sin Modulith)', lines: [
+      ' @EventListener   // mismo hilo, misma transacción, sin guardar nada',
+      ' public void on(OrderConfirmed event) {',
+      '>    notificationService.notifyOrderConfirmed(event);',
+      ' }'] },
+    asyncListener: { file: 'listener «puro» + @Async (sin Modulith)', lines: [
+      ' @Async',
+      ' @TransactionalEventListener   // después del commit, otro hilo',
+      ' public void on(OrderConfirmed event) {',
+      '>    notificationService.notifyOrderConfirmed(event);   // el aviso solo vive en memoria',
+      ' }'] },
+    listener: { file: 'notifications/listener/OrderEventsListener.java', lines: [
+      ' @ApplicationModuleListener(propagation = Propagation.NOT_SUPPORTED)',
+      ' public void on(OrderConfirmed event) {',
+      '>    RunAs.system(() -> notificationService.notifyOrderConfirmed(event));',
+      ' }'] },
+    mail: { file: 'notifications/service/NotificationService.java', lines: [
+      ' public void notifyOrderConfirmed(OrderConfirmed event) {',
+      '>    contactOf(event.customerId())            // email desde users.api',
+      '>        .ifPresentOrElse(contact -> emailClient.send(...), ...);',
+      ' }'] },
+    mailFail: { file: 'notifications/client/http/HttpEmailClient', lines: [
+      '>emailClient.send(...)',
+      '>  → EmailDeliveryException: el proveedor no respondió (502)'] },
+    del: { file: 'lo que hace Modulith por dentro (SQL)', lines: [
+      '>delete from event_publication where id = ...;',
+      ' -- spring.modulith.events.completion-mode: delete'] },
+    failed: { file: 'lo que hace Modulith por dentro (SQL)', lines: [
+      '>update event_publication set status = \'FAILED\', completion_attempts = 1',
+      ' where id = ...;',
+      ' -- la orden NO se toca: ya tenía su commit'] },
+    job: { file: 'shared/job/FailedEventResubmissionJob.java (cada 5 min)', lines: [
+      ' failedEvents.resubmit(ResubmissionOptions.defaults()',
+      '>    .withMinAge(settings.minAge())        // 1 min',
+      '     .withBatchSize(settings.batchSize())  // 100',
+      '>    .withFilter(p -> p.getCompletionAttempts() < settings.maxAttempts())); // < 10'] },
+    rebuild: { file: 'lo que hace Modulith por dentro', lines: [
+      '>select * from event_publication where status = \'FAILED\' ...;',
+      '>OrderConfirmed event = jackson.readValue(serialized_event, OrderConfirmed.class);',
+      ' // status = RESUBMITTED y se entrega otra vez al listener'] },
+    stale: { file: 'application.yml', lines: [
+      ' spring.modulith.events.staleness:',
+      '>  processing: 5m   # 5 min sin terminar = la app se cayó → FAILED',
+      '   published: 5m',
+      '   resubmitted: 5m'] },
+    restart: { file: 'consola', lines: ['>Started Application in 6.2 seconds', ' -- la fila sigue en event_publication'] },
+    crash: { file: 'consola', lines: ['>💥 java.lang.OutOfMemoryError / despliegue / corte de luz', ' -- la JVM se detiene'] },
+    nothing: { file: '—', lines: [' // Modulith solo entrega después de un commit.', '>// Sin commit, no hay aviso que entregar.'] },
+  };
+
+  const PENDING = 'PENDING', CONFIRMED = 'CONFIRMED';
+  const row = (status, extra = {}) => Object.assign({ status, attempts: 0, unc: false }, extra);
+
+  // Cada paso es un "delta": lo que no se dice se hereda del paso anterior.
+  const SCRIPTS = {
+    plain: {
+      ok: {
+        note: 'ApplicationEventPublisher solo, con un @EventListener normal: el listener se ejecuta en el acto, en el mismo hilo y dentro de la transacción.',
+        steps: [
+          { at: 'admin', env: 'req', title: 'El admin confirma la orden', text: 'Envía <code>POST /api/orders/7f3a/confirm</code> con su token.', code: 'req', req: ['ocupado', 'busy'], admin: ['esperando…', 'wait'], tx: ['—', 'none'], async: ['—', 'none'], mail: ['—', 'none'] },
+          { at: 'service', env: 'req', title: 'OrderService confirma y guarda', text: 'Abre la transacción, aplica la regla y guarda. Todavía <b>no hay commit</b>: si algo falla, esto se deshace.', code: 'save', order: [CONFIRMED, true], tx: ['abierta', 'wait'] },
+          { at: 'spring', env: 'ok', title: 'publishEvent: el altavoz', text: 'Spring busca los métodos con <code>@EventListener</code> que reciben un <code>OrderConfirmed</code> y encuentra el listener. El aviso <b>no se guarda en ninguna parte</b>: solo vive en memoria.', code: 'publish' },
+          { at: 'listener', env: 'ok', title: 'El listener se ejecuta en el acto', text: 'En el <b>mismo hilo</b> y dentro de la <b>misma transacción</b>. OrderService se queda esperando a que termine.', code: 'plainListener' },
+          { at: 'mail', env: 'ok', title: 'Se envía el email', text: 'Tarda lo que tarde el servidor de correo. Mientras tanto, la transacción sigue abierta y el admin sigue esperando.', code: 'mail', mail: ['✉️ enviado', 'ok'] },
+          { at: 'service', env: 'none', title: 'Vuelve a OrderService: commit', text: 'El listener terminó; recién ahora se hace el commit.', code: 'commit', order: [CONFIRMED, false], tx: ['commit', 'ok'] },
+          { at: 'admin', env: 'none', title: 'El admin recibe 200 OK', text: 'Pero tuvo que esperar a que saliera el email.', code: 'req', admin: ['200 OK (tarde)', 'ok'], req: ['libre', 'none'], tx: ['—', 'none'],
+            verdict: ['warn', 'Funciona, pero todo quedó amarrado: el admin esperó al correo, y si el correo hubiera fallado, la orden también. Prueba «Falla el email».'] },
+        ],
+      },
+      mailfail: {
+        note: 'Mismo armado (sin Modulith). Ahora el servidor de correo no responde.',
+        steps: [
+          { at: 'admin', env: 'req', title: 'El admin confirma la orden', text: 'Envía <code>POST /api/orders/7f3a/confirm</code>.', code: 'req', req: ['ocupado', 'busy'], admin: ['esperando…', 'wait'], tx: ['—', 'none'], async: ['—', 'none'], mail: ['—', 'none'] },
+          { at: 'service', env: 'req', title: 'OrderService confirma y guarda', text: 'Sin commit todavía.', code: 'save', order: [CONFIRMED, true], tx: ['abierta', 'wait'] },
+          { at: 'spring', env: 'ok', title: 'publishEvent', text: 'El aviso solo vive en memoria.', code: 'publish' },
+          { at: 'listener', env: 'ok', title: 'El listener se ejecuta en el acto', text: 'Mismo hilo, misma transacción.', code: 'plainListener' },
+          { at: 'mail', env: 'fail', title: '📭 El servidor de correo falla', text: 'Se lanza <code>EmailDeliveryException</code>. Como todo va en el mismo hilo, la excepción <b>sube hasta OrderService</b>.', code: 'mailFail', mail: ['✗ falló', 'bad'] },
+          { at: 'service', env: 'fail', title: 'Rollback de la orden', text: 'La transacción se deshace: la orden <b>vuelve a PENDING</b>. Por culpa de un email.', code: 'rollback', order: [PENDING, false], tx: ['rollback', 'bad'] },
+          { at: 'admin', env: 'none', title: 'El admin recibe un error', text: 'La orden no se confirmó. El aviso se perdió: no quedó apuntado en ninguna parte.', code: 'req', admin: ['502 error', 'bad'], req: ['libre', 'none'], tx: ['—', 'none'],
+            verdict: ['bad', 'Un problema del correo tumbó una operación de negocio. Cambia a «+ Spring Modulith» con el mismo escenario y compara.'] },
+        ],
+      },
+      crash: {
+        note: 'Para que el admin no espere, le pones @Async y @TransactionalEventListener al listener (sin Modulith). Ahora la app se cae mientras envía el email.',
+        steps: [
+          { at: 'admin', env: 'req', title: 'El admin confirma la orden', text: 'Envía <code>POST /api/orders/7f3a/confirm</code>.', code: 'req', req: ['ocupado', 'busy'], admin: ['esperando…', 'wait'], tx: ['—', 'none'], async: ['—', 'none'], mail: ['—', 'none'] },
+          { at: 'service', env: 'req', title: 'OrderService confirma y guarda', text: 'Sin commit todavía.', code: 'save', order: [CONFIRMED, true], tx: ['abierta', 'wait'] },
+          { at: 'spring', env: 'ok', title: 'publishEvent', text: 'Spring guarda el aviso <b>en memoria</b> hasta el commit.', code: 'publish' },
+          { at: 'admin', env: 'none', title: 'Commit y 200 OK', text: 'La orden queda CONFIRMED y el admin recibe su respuesta sin esperar.', code: 'commit', order: [CONFIRMED, false], tx: ['commit', 'ok'], admin: ['200 OK', 'ok'], req: ['libre', 'none'] },
+          { at: 'listener', env: 'ok', title: 'Otro hilo empieza a enviar el email', text: 'El aviso existe <b>solo en la memoria</b> de este hilo.', code: 'asyncListener', async: ['ocupado', 'busy'], tx: ['—', 'none'] },
+          { at: 'listener', env: 'gone', crash: true, title: '💥 La aplicación se cae', text: 'Un despliegue, falta de memoria, un reinicio del servidor…', code: 'crash', async: ['muerto', 'bad'], dead: true },
+          { at: 'listener', env: 'none', title: 'La app arranca de nuevo', text: 'Nadie sabe que faltaba un email. No hay registro de nada. <b>El aviso se perdió para siempre.</b>', code: 'restart', dead: false, async: ['—', 'none'], mail: ['nunca llegó', 'bad'],
+            verdict: ['bad', 'La orden está confirmada, pero el cliente nunca recibirá su email, y nadie se enterará. Esto es lo que resuelve la libreta de Modulith.'] },
+        ],
+      },
+      txfail: {
+        note: 'Sin Modulith, listener normal. Algo falla DESPUÉS de publicar el evento (por ejemplo, la base rechaza el commit).',
+        steps: [
+          { at: 'admin', env: 'req', title: 'El admin confirma la orden', text: 'Envía <code>POST /api/orders/7f3a/confirm</code>.', code: 'req', req: ['ocupado', 'busy'], admin: ['esperando…', 'wait'], tx: ['—', 'none'], async: ['—', 'none'], mail: ['—', 'none'] },
+          { at: 'service', env: 'req', title: 'OrderService confirma y guarda', text: 'Sin commit todavía.', code: 'save', order: [CONFIRMED, true], tx: ['abierta', 'wait'] },
+          { at: 'spring', env: 'ok', title: 'publishEvent', text: 'El listener se ejecuta en el acto…', code: 'publish' },
+          { at: 'listener', env: 'ok', title: 'El listener se ejecuta', text: '…antes de saber si la orden se va a guardar.', code: 'plainListener' },
+          { at: 'mail', env: 'ok', title: '✉️ El email sale', text: '«Tu orden 7f3a fue confirmada».', code: 'mail', mail: ['✉️ enviado', 'ok'] },
+          { at: 'service', env: 'fail', title: 'Falla el commit', text: 'La base rechaza la transacción: la orden <b>vuelve a PENDING</b>.', code: 'rollback', order: [PENDING, false], tx: ['rollback', 'bad'] },
+          { at: 'admin', env: 'none', title: 'El admin recibe un error', text: 'La orden no se confirmó… pero el email ya salió.', code: 'req', admin: ['409 error', 'bad'], req: ['libre', 'none'], tx: ['—', 'none'], mail: ['✉️ mintió', 'bad'],
+            verdict: ['bad', 'El cliente recibió «orden confirmada» de una orden que NO se confirmó. Por eso el aviso debe salir solo después del commit.'] },
+        ],
+      },
+    },
+    modulith: {
+      ok: {
+        note: 'Lo que usa la plantilla: ApplicationEventPublisher + Spring Modulith + @ApplicationModuleListener.',
+        steps: [
+          { at: 'admin', env: 'req', title: 'El admin confirma la orden', text: 'Envía <code>POST /api/orders/7f3a/confirm</code> con su token.', code: 'req', req: ['ocupado', 'busy'], admin: ['esperando…', 'wait'], tx: ['—', 'none'], async: ['—', 'none'], mail: ['—', 'none'], rows: [] },
+          { at: 'service', env: 'req', title: 'OrderService confirma y guarda', text: 'Abre la transacción, aplica la regla y guarda. Todavía <b>no hay commit</b>.', code: 'save', order: [CONFIRMED, true], tx: ['abierta', 'wait'] },
+          { at: 'spring', env: 'ok', title: 'publishEvent: Modulith se mete en medio', text: 'OrderService llama al mismo <code>publishEvent</code> de siempre. Modulith lo intercepta: <b>no entrega todavía</b>.', code: 'publish' },
+          { at: 'db', env: 'ok', title: 'Apunta el aviso en la libreta', text: 'Escribe una fila en <code>event_publication</code> (una por listener) <b>en la misma transacción</b> que la orden. Con el evento en JSON.', code: 'insert', rows: [row('PUBLISHED', { unc: true, isNew: true })] },
+          { at: 'db', env: 'none', title: 'Commit: las dos cosas juntas', text: 'La orden CONFIRMED y la fila del aviso se guardan <b>en el mismo commit</b>. O las dos, o ninguna.', code: 'commit', order: [CONFIRMED, false], rows: [row('PUBLISHED')], tx: ['commit', 'ok'] },
+          { at: 'admin', env: 'none', title: 'El admin recibe 200 OK ya', text: 'La petición termina aquí. <b>No espera al email.</b>', code: 'req', admin: ['200 OK', 'ok'], req: ['libre', 'none'], tx: ['—', 'none'] },
+          { at: 'listener', env: 'ok', title: 'Modulith entrega el aviso, en otro hilo', text: 'Le pasa al listener el <b>mismo objeto que tenía en memoria</b> (no lo lee de la tabla). La fila pasa a PROCESSING.', code: 'listener', async: ['ocupado', 'busy'], rows: [row('PROCESSING')] },
+          { at: 'mail', env: 'ok', title: 'Se envía el email', text: 'NotificationService pide el email a <code>users.api</code> y <code>EmailClient</code> lo envía. Míralo en Mailpit.', code: 'mail', mail: ['✉️ enviado', 'ok'] },
+          { at: 'db', env: 'none', title: 'Todo bien: se borra la fila', text: 'El listener terminó sin excepción. Modulith borra la fila. La libreta queda limpia.', code: 'del', rows: [], async: ['libre', 'none'],
+            verdict: ['good', 'Orden confirmada, admin atendido al instante y email enviado. La base solo se usó para dejar constancia; no se leyó.'] },
+        ],
+      },
+      mailfail: {
+        note: 'Con Modulith. El servidor de correo no responde la primera vez.',
+        steps: [
+          { at: 'admin', env: 'req', title: 'El admin confirma la orden', text: 'Envía <code>POST /api/orders/7f3a/confirm</code>.', code: 'req', req: ['ocupado', 'busy'], admin: ['esperando…', 'wait'], tx: ['—', 'none'], async: ['—', 'none'], mail: ['—', 'none'], rows: [] },
+          { at: 'service', env: 'req', title: 'OrderService confirma y guarda', text: 'Sin commit todavía.', code: 'save', order: [CONFIRMED, true], tx: ['abierta', 'wait'] },
+          { at: 'db', env: 'ok', title: 'publishEvent → fila en la libreta', text: 'Misma transacción que la orden.', code: 'insert', rows: [row('PUBLISHED', { unc: true, isNew: true })], active: ['spring', 'db'] },
+          { at: 'db', env: 'none', title: 'Commit', text: 'Orden y aviso guardados juntos.', code: 'commit', order: [CONFIRMED, false], rows: [row('PUBLISHED')], tx: ['commit', 'ok'] },
+          { at: 'admin', env: 'none', title: 'El admin recibe 200 OK', text: 'Su parte terminó.', code: 'req', admin: ['200 OK', 'ok'], req: ['libre', 'none'], tx: ['—', 'none'] },
+          { at: 'listener', env: 'ok', title: 'Entrega en otro hilo', text: 'Desde memoria. Fila en PROCESSING.', code: 'listener', async: ['ocupado', 'busy'], rows: [row('PROCESSING')] },
+          { at: 'mail', env: 'fail', title: '📭 El servidor de correo falla', text: 'Se lanza <code>EmailDeliveryException</code>… pero estamos en otro hilo, después del commit. <b>La orden no se entera.</b>', code: 'mailFail', mail: ['✗ falló', 'bad'] },
+          { at: 'db', env: 'fail', title: 'La fila queda FAILED', text: 'Modulith ve la excepción y marca la fila. <b>La orden sigue CONFIRMED.</b> El aviso no se perdió: está en la libreta.', code: 'failed', rows: [row('FAILED', { attempts: 1 })], async: ['libre', 'none'] },
+          { at: 'spring', env: 'none', title: '⏱ Pasan 5 minutos: el job revisa', text: '<code>FailedEventResubmissionJob</code> busca las filas FAILED de hace más de 1 min y con menos de 10 intentos.', code: 'job' },
+          { at: 'db', env: 'ok', title: 'Rearma el aviso desde la tabla', text: 'Aquí sí <b>se lee la base</b>: toma el JSON de <code>serialized_event</code>, rearma el <code>OrderConfirmed</code> y lo vuelve a entregar.', code: 'rebuild', rows: [row('RESUBMITTED', { attempts: 1 })] },
+          { at: 'listener', env: 'ok', title: 'El listener lo recibe otra vez', text: 'Mismo método, mismo evento.', code: 'listener', async: ['ocupado', 'busy'] },
+          { at: 'mail', env: 'ok', title: '✉️ Esta vez sale', text: 'El correo ya responde.', code: 'mail', mail: ['✉️ enviado (2.º intento)', 'ok'] },
+          { at: 'db', env: 'none', title: 'Se borra la fila', text: 'Terminó bien: la libreta queda limpia.', code: 'del', rows: [], async: ['libre', 'none'],
+            verdict: ['good', 'El correo falló y no pasó nada grave: la orden siguió confirmada, y el email salió en el reintento. Nadie tuvo que hacer nada a mano.'] },
+        ],
+      },
+      crash: {
+        note: 'Con Modulith. La aplicación se cae justo mientras envía el email.',
+        steps: [
+          { at: 'admin', env: 'req', title: 'El admin confirma la orden', text: 'Envía <code>POST /api/orders/7f3a/confirm</code>.', code: 'req', req: ['ocupado', 'busy'], admin: ['esperando…', 'wait'], tx: ['—', 'none'], async: ['—', 'none'], mail: ['—', 'none'], rows: [] },
+          { at: 'service', env: 'req', title: 'OrderService confirma y guarda', text: 'Sin commit todavía.', code: 'save', order: [CONFIRMED, true], tx: ['abierta', 'wait'] },
+          { at: 'db', env: 'ok', title: 'publishEvent → fila en la libreta', text: 'Misma transacción que la orden.', code: 'insert', rows: [row('PUBLISHED', { unc: true, isNew: true })], active: ['spring', 'db'] },
+          { at: 'db', env: 'none', title: 'Commit y 200 OK', text: 'Orden y aviso guardados. El admin recibe su respuesta.', code: 'commit', order: [CONFIRMED, false], rows: [row('PUBLISHED')], tx: ['—', 'none'], admin: ['200 OK', 'ok'], req: ['libre', 'none'] },
+          { at: 'listener', env: 'ok', title: 'Entrega en otro hilo', text: 'Fila en PROCESSING.', code: 'listener', async: ['ocupado', 'busy'], rows: [row('PROCESSING')] },
+          { at: 'listener', env: 'gone', crash: true, title: '💥 La aplicación se cae', text: 'Un despliegue, falta de memoria… El hilo muere a mitad del envío.', code: 'crash', async: ['muerto', 'bad'], dead: true },
+          { at: 'db', env: 'none', title: 'La app arranca de nuevo', text: 'La memoria se perdió, <b>pero la fila sigue en la tabla</b>, en PROCESSING. El aviso no se perdió.', code: 'restart', dead: false, async: ['—', 'none'] },
+          { at: 'spring', env: 'none', title: '⏱ 5 minutos sin terminar → FAILED', text: 'Modulith ve una fila que lleva demasiado tiempo en PROCESSING (<code>staleness</code>) y la da por fallida.', code: 'stale', rows: [row('FAILED', { attempts: 1 })] },
+          { at: 'db', env: 'ok', title: 'El job la reintenta', text: '<code>FailedEventResubmissionJob</code> rearma el evento desde el JSON y lo vuelve a entregar.', code: 'rebuild', rows: [row('RESUBMITTED', { attempts: 1 })] },
+          { at: 'listener', env: 'ok', title: 'El listener lo recibe otra vez', text: 'Si el primer email alcanzó a salir antes de la caída, el cliente recibirá dos. <b>Por eso el listener debe tolerar duplicados.</b>', code: 'listener', async: ['ocupado', 'busy'] },
+          { at: 'mail', env: 'ok', title: '✉️ Email enviado', text: 'Al menos una vez.', code: 'mail', mail: ['✉️ enviado', 'ok'] },
+          { at: 'db', env: 'none', title: 'Se borra la fila', text: 'Libreta limpia.', code: 'del', rows: [], async: ['libre', 'none'],
+            verdict: ['good', 'La caída no perdió el aviso: estaba apuntado en la base. Garantía: «al menos una vez» (puede llegar repetido, nunca perderse).'] },
+        ],
+      },
+      txfail: {
+        note: 'Con Modulith. Algo falla después de publicar el evento, antes del commit.',
+        steps: [
+          { at: 'admin', env: 'req', title: 'El admin confirma la orden', text: 'Envía <code>POST /api/orders/7f3a/confirm</code>.', code: 'req', req: ['ocupado', 'busy'], admin: ['esperando…', 'wait'], tx: ['—', 'none'], async: ['—', 'none'], mail: ['—', 'none'], rows: [] },
+          { at: 'service', env: 'req', title: 'OrderService confirma y guarda', text: 'Sin commit todavía.', code: 'save', order: [CONFIRMED, true], tx: ['abierta', 'wait'] },
+          { at: 'db', env: 'ok', title: 'publishEvent → fila en la libreta', text: 'La fila se escribe, pero <b>sin commit</b> (borde punteado). El aviso aún no se entrega.', code: 'insert', rows: [row('PUBLISHED', { unc: true, isNew: true })], active: ['spring', 'db'] },
+          { at: 'service', env: 'fail', title: 'Falla el commit', text: 'La base rechaza la transacción. <b>Rollback de todo</b>: la orden vuelve a PENDING y <b>la fila del aviso desaparece</b>, porque era parte de la misma transacción.', code: 'rollback', order: [PENDING, false], rows: [], tx: ['rollback', 'bad'] },
+          { at: 'admin', env: 'none', title: 'El admin recibe un error', text: 'La orden no se confirmó.', code: 'req', admin: ['409 error', 'bad'], req: ['libre', 'none'], tx: ['—', 'none'] },
+          { at: 'listener', env: 'none', title: 'El listener nunca se entera', text: 'Modulith solo entrega <b>después de un commit</b>. No hubo commit, no hay aviso.', code: 'nothing', mail: ['no se envió (bien)', 'ok'],
+            verdict: ['good', 'Ningún email falso: la orden y su aviso se guardan o se descartan juntos.'] },
+        ],
+      },
+    },
+  };
+
+  const NOTES_TAG = { req: 'POST /confirm', ok: 'OrderConfirmed', fail: 'excepción' };
+  const state = { mode: 'modulith', scen: 'ok', i: 0, playing: null };
+  let frames = [];
+
+  function build() {
+    const sc = SCRIPTS[state.mode][state.scen];
+    frames = [];
+    const keep = ['req', 'admin', 'tx', 'async', 'mail', 'order', 'rows', 'dead'];
+    let acc = { order: [PENDING, false], rows: [], dead: false };
+    for (const s of sc.steps) {
+      const f = {};
+      keep.forEach(k => { f[k] = (k in s) ? s[k] : acc[k]; });
+      Object.assign(f, { at: s.at, env: s.env, title: s.title, text: s.text, code: s.code, crash: !!s.crash, verdict: s.verdict || null, active: s.active || [s.at] });
+      frames.push(f);
+      acc = f;
+    }
+    document.getElementById('scenNote').innerHTML = sc.note;
+    const plain = state.mode === 'plain';
+    document.getElementById('springIco').textContent = plain ? '📣' : '📣🗒️';
+    document.getElementById('springName').textContent = plain ? 'Spring' : 'Spring + Modulith';
+    document.getElementById('springSub').textContent = plain ? 'altavoz (sin libreta)' : 'altavoz con libreta';
+  }
+
+  const stage = document.getElementById('stage');
+  const env = document.getElementById('env');
+  function nodeEl(id) { return stage.querySelector(`.snode[data-id="${id}"]`); }
+  function moveEnvelope(id) {
+    const n = nodeEl(id), sr = stage.getBoundingClientRect(), r = n.getBoundingClientRect();
+    const x = r.left - sr.left + r.width / 2 - 23, y = r.top - sr.top - 22;
+    env.style.transform = `translate(${x}px, ${y}px)`;
+  }
+  function setLane(id, v) { const el = document.getElementById('ln-' + id); el.textContent = v[0]; el.className = 'v ' + v[1]; }
+  function setStat(id, v, cls) { const el = document.getElementById('st-' + id); el.textContent = v; el.className = 'stat ' + (cls || ''); }
+
+  function render(animateRow = true) {
+    const f = frames[state.i];
+    // nodos activos
+    stage.querySelectorAll('.snode').forEach(n => {
+      n.classList.toggle('active', f.active.includes(n.dataset.id));
+      n.classList.toggle('dead', !!f.dead);
+    });
+    // sobre
+    if (f.env === 'none' || f.env === 'gone') {
+      env.style.opacity = 0;
+    } else {
+      env.style.opacity = 1;
+      env.className = 'envelope ' + f.env;
+      document.getElementById('envTag').textContent = NOTES_TAG[f.env];
+      document.getElementById('envIco').textContent = f.env === 'req' ? '📨' : f.env === 'fail' ? '⚠️' : '✉️';
+      moveEnvelope(f.at);
+    }
+    if (f.crash) { stage.classList.remove('shake'); void stage.offsetWidth; stage.classList.add('shake'); }
+    // carriles
+    setLane('req', f.req); setLane('async', f.async); setLane('tx', f.tx); setLane('admin', f.admin); setLane('mail', f.mail);
+    // estados de los nodos
+    setStat('admin', f.admin[0], f.admin[1] === 'ok' ? 'ok' : f.admin[1] === 'bad' ? 'bad' : f.admin[1] === 'wait' ? 'wait' : '');
+    setStat('service', f.tx[0] === '—' ? '—' : 'tx ' + f.tx[0], f.tx[1] === 'ok' ? 'ok' : f.tx[1] === 'bad' ? 'bad' : f.tx[1] === 'wait' ? 'wait' : '');
+    setStat('spring', state.mode === 'plain' ? 'sin memoria' : (f.rows.length ? f.rows.length + ' aviso pendiente' : 'sin pendientes'), state.mode === 'plain' ? '' : (f.rows.length ? 'wait' : 'ok'));
+    setStat('listener', f.async[0], f.async[1] === 'busy' ? 'wait' : f.async[1] === 'bad' ? 'bad' : '');
+    setStat('mail', f.mail[0] === '—' ? 'sin email' : f.mail[0], f.mail[1] === 'ok' ? 'ok' : f.mail[1] === 'bad' ? 'bad' : '');
+    // base de datos
+    const os = document.getElementById('orderStatus');
+    os.textContent = f.order[0] + (f.order[1] ? ' (sin commit)' : '');
+    os.className = 'st-' + f.order[0];
+    document.getElementById('orderRow').classList.toggle('unc', f.order[1]);
+    const ev = document.getElementById('evRows');
+    if (state.mode === 'plain') {
+      ev.innerHTML = '<div class="empty">no existe: sin Modulith no se guarda nada</div>';
+    } else if (!f.rows.length) {
+      ev.innerHTML = '<div class="empty">vacía</div>';
+    } else {
+      ev.innerHTML = f.rows.map(r =>
+        `<div class="tr ${r.unc ? 'unc' : ''} ${r.isNew && animateRow ? 'new' : ''}"><span>OrderConfirmed${r.attempts ? ' · int. ' + r.attempts : ''}</span><span class="st-${r.status}">${r.status}${r.unc ? '*' : ''}</span></div>`).join('');
+    }
+    // narración
+    document.getElementById('stepNo').textContent = `Paso ${state.i + 1} de ${frames.length}`;
+    document.getElementById('stepTitle').textContent = f.title;
+    document.getElementById('stepText').innerHTML = f.text + (f.rows.some(r => r.unc) ? '<br><span class="small muted">* borde punteado = escrito pero sin commit.</span>' : '');
+    const c = C[f.code];
+    const cb = document.getElementById('codeBox');
+    cb.innerHTML = '';
+    const fl = document.createElement('div'); fl.className = 'file'; fl.textContent = c.file; cb.appendChild(fl);
+    c.lines.forEach(l => {
+      const d = document.createElement('div');
+      d.className = 'ln' + (l[0] === '>' ? ' hl' : '');
+      d.textContent = l.slice(1);
+      cb.appendChild(d);
+    });
+    // veredicto
+    const v = document.getElementById('verdict');
+    if (f.verdict) { v.className = 'verdict show ' + f.verdict[0]; v.textContent = f.verdict[1]; }
+    else { v.className = 'verdict'; v.textContent = ''; }
+    // controles
+    document.getElementById('progress').textContent = `${state.i + 1} / ${frames.length}`;
+    document.getElementById('prev').disabled = state.i === 0;
+    document.getElementById('next').disabled = state.i === frames.length - 1;
+  }
+
+  function stop() {
+    if (state.playing) { clearInterval(state.playing); state.playing = null; }
+    document.getElementById('play').textContent = '▶ Reproducir';
+  }
+  function go(i) { state.i = Math.max(0, Math.min(frames.length - 1, i)); render(); }
+  function restart() { stop(); build(); state.i = 0; render(); }
+
+  document.getElementById('next').onclick = () => { stop(); go(state.i + 1); };
+  document.getElementById('prev').onclick = () => { stop(); go(state.i - 1); };
+  document.getElementById('reset').onclick = restart;
+  document.getElementById('play').onclick = () => {
+    if (state.playing) { stop(); return; }
+    if (state.i === frames.length - 1) go(0);
+    document.getElementById('play').textContent = '⏸ Pausa';
+    state.playing = setInterval(() => {
+      if (state.i >= frames.length - 1) { stop(); return; }
+      go(state.i + 1);
+    }, 2600);
+  };
+  document.querySelectorAll('.seg.mode button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('.seg.mode button').forEach(x => x.classList.toggle('on', x === b));
+    state.mode = b.dataset.mode; restart();
+  });
+  document.querySelectorAll('.seg.scen button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('.seg.scen button').forEach(x => x.classList.toggle('on', x === b));
+    state.scen = b.dataset.scen; restart();
+  });
+  document.addEventListener('keydown', e => {
+    const sim = document.getElementById('simulador').getBoundingClientRect();
+    const visible = sim.top < innerHeight && sim.bottom > 0;
+    if (!visible || ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+    if (e.key === 'ArrowRight') { stop(); go(state.i + 1); }
+    if (e.key === 'ArrowLeft') { stop(); go(state.i - 1); }
+  });
+
+  /* =========================== COMPARACIÓN =========================== */
+  document.querySelectorAll('#cmp tbody tr[data-d]').forEach(tr => {
+    tr.addEventListener('click', () => {
+      const next = tr.nextElementSibling;
+      if (next && next.classList.contains('detail')) { next.remove(); return; }
+      const d = document.createElement('tr');
+      d.className = 'detail';
+      d.innerHTML = `<td colspan="5">💡 ${tr.dataset.d}</td>`;
+      tr.after(d);
+    });
+  });
+
+  /* =========================== QUIZ =========================== */
+  const answers = {};
+  document.querySelectorAll('#quiz .q').forEach(q => {
+    q.querySelectorAll('button').forEach(b => b.onclick = () => {
+      q.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+      answers[q.dataset.q] = b.classList.contains('si');
+      const box = document.getElementById('answer');
+      const n = Object.keys(answers).length;
+      const anyYes = Object.values(answers).some(Boolean);
+      if (anyYes) {
+        box.className = 'answer queue';
+        box.innerHTML = '🐇 <b>Ahí sí conviene una cola</b> (RabbitMQ, Kafka…). Y no hay que tirar nada: Spring Modulith puede reenviar estos mismos eventos a la cola (externalización), manteniendo la libreta para no perder ninguno.';
+      } else if (n < 3) {
+        box.className = 'answer idle';
+        box.textContent = `Llevas ${n} de 3 respuestas.`;
+      } else {
+        box.className = 'answer mod';
+        box.innerHTML = '🗒️ <b>Spring Modulith basta</b>. Es el caso de esta plantilla: orders y notifications viven en la misma aplicación. Una cola sería un servidor más que instalar y vigilar, sin ganar nada.';
+      }
+    });
+  });
+
+  /* =========================== INICIO =========================== */
+  build(); render();
+  drawObsLines();
+  let rt;
+  addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { drawObsLines(); render(false); }, 120); });
+})();
+</script>
+</body>
+</html>

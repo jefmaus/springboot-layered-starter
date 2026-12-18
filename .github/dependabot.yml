@@ -1,0 +1,35 @@
+# Dependabot abre un pull request por semana con las versiones nuevas: dependencias de Maven,
+# actions de GitHub, la imagen base del Dockerfile y las imágenes de compose.yaml. El CI de cada
+# pull request dice si la actualización rompe algo. Ver ADR 0008.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      # Spring Boot y lo que trae su BOM se actualizan juntos, en un solo pull request
+      spring:
+        patterns:
+          - "org.springframework*"
+      test:
+        patterns:
+          - "org.testcontainers*"
+          - "com.tngtech.archunit*"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+
+  # Si cambia la imagen de PostgreSQL de compose.yaml, ComposeImageTest falla hasta que
+  # PostgresTestcontainer use la misma
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly

@@ -1,0 +1,172 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  springboot-layered-starter · configuración BASE
+#
+#  Esta es la configuración de PRODUCCIÓN: la que usa el jar si nadie activa un
+#  perfil. No expone nada pensado solo para desarrollo (Swagger, datos de ejemplo)
+#  y no tiene credenciales ni secretos: llegan por variables de entorno.
+#  Las comodidades de desarrollo están en application-dev.yml, que se activa con
+#  SPRING_PROFILES_ACTIVE=dev (./mvnw spring-boot:run ya lo hace).
+#
+#  Propiedades propias: app.* las transversales y app.<funcionalidad>.* las de cada
+#  funcionalidad. Se leen con records @ConfigurationProperties validados, nunca con @Value.
+#  El paquete model no sabe que existe este archivo.
+# ─────────────────────────────────────────────────────────────────────────────
+spring:
+  application:
+    name: springboot-layered-starter
+
+  # PostgreSQL. Aquí NO hay URL ni credenciales: en producción llegan por las variables
+  # de entorno estándar SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME y
+  # SPRING_DATASOURCE_PASSWORD. Si faltan, la aplicación no arranca y lo dice
+  # ("'url' attribute is not specified"). En dev están en application-dev.yml y en
+  # los tests las pone Testcontainers.
+
+  # El esquema lo crea y versiona Flyway (src/main/resources/db/migration).
+  flyway:
+    # Un archivo de migración mal nombrado hace fallar el arranque en vez de ignorarse.
+    validate-migration-naming: true
+
+  # Toda llamada HTTP saliente (RestClient, @HttpExchange) tiene timeouts. Sin ellos, un sistema
+  # externo que no responde bloquea el hilo para siempre. Un cliente que necesite otros los cambia
+  # en su propia configuración.
+  http:
+    clients:
+      connect-timeout: 2s
+      read-timeout: 5s
+
+  # Eventos entre funcionalidades (Spring Modulith, ADR 0007). La tabla event_publication la crea
+  # Flyway (V1); Modulith no toca el esquema.
+  modulith:
+    events:
+      # Un evento entregado se borra; los que fallaron se quedan (status FAILED) y
+      # FailedEventResubmissionJob los reintenta.
+      completion-mode: delete
+      # Un evento que lleva este tiempo sin terminarse (la aplicación se cayó mientras lo procesaba)
+      # se da por fallido, para que también se reintente.
+      staleness:
+        published: 5m
+        processing: 5m
+        resubmitted: 5m
+  jpa:
+    # La sesión de JPA se cierra al salir del service: el controller nunca toca una entity "viva".
+    open-in-view: false
+    hibernate:
+      # Hibernate no toca el esquema: solo comprueba al arrancar que las entities coinciden con las tablas.
+      ddl-auto: validate
+    properties:
+      hibernate:
+        # Al recorrer colecciones perezosas de varias entidades, las carga de 50 en 50 en vez de una consulta por entidad (N+1).
+        default_batch_fetch_size: 50
+
+# Documentación OpenAPI y Swagger UI: apagadas por defecto, se encienden en el perfil dev.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+    path: /swagger-ui.html
+
+# El servidor detrás de un balanceador o un ingress: respeta las cabeceras X-Forwarded-* (esquema,
+# host, IP del cliente) para que la cabecera Location y los logs digan https y el host público.
+# Tomcat solo les cree a los proxies de redes internas (10.x, 172.16-31.x, 192.168.x, 127.x).
+server:
+  forward-headers-strategy: native
+
+# Logs en JSON (Elastic Common Schema), una línea por evento, por la salida estándar. En un
+# contenedor no se escriben archivos: la plataforma (Docker, Kubernetes, CloudWatch, Loki...)
+# recoge la salida. Cada línea trae la hora, el nivel, el logger, el mensaje, el requestId de la
+# petición (RequestIdFilter) y el nombre y la versión del servicio. Nunca tokens ni emails.
+logging:
+  structured:
+    format:
+      console: ecs
+
+# Actuator, en un puerto aparte (8081) que NUNCA se publica fuera: lo usan el orquestador (sondas)
+# y Prometheus. En el puerto del API (8080) /actuator no existe. Solo se exponen health, info y
+# prometheus, sin token (SecurityConfig) y sin detalles: health no dice qué base hay ni su versión.
+#   http://localhost:8081/actuator/health/liveness   ¿hay que reiniciarla?
+#   http://localhost:8081/actuator/health/readiness  ¿puede recibir tráfico?
+#   http://localhost:8081/actuator/info              artefacto, versión y Java
+#   http://localhost:8081/actuator/prometheus        métricas (HTTP, JVM, base, app_events_*)
+management:
+  server:
+    port: 8081
+  endpoints:
+    web:
+      exposure:
+        include: health, info, prometheus
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        # readiness necesita la base: sin ella, que el balanceador no le mande tráfico. liveness no
+        # la mira: si PostgreSQL se cae, reiniciar la aplicación no lo arregla.
+        readiness:
+          include: readinessState, db
+  info:
+    java:
+      enabled: true
+  metrics:
+    tags:
+      # Todas las métricas llevan application="...", para distinguir servicios en un mismo Prometheus
+      application: ${spring.application.name}
+
+app:
+  # Eventos cuyo listener falló (EventProperties, FailedEventResubmissionJob): cada interval se
+  # reintentan los que fallaron hace más de min-age, hasta max-attempts intentos.
+  events:
+    resubmission:
+      enabled: true
+      interval: 5m
+      min-age: 1m
+      batch-size: 100
+      max-attempts: 10
+  # Seguridad (app.security.*, SecurityProperties). La aplicación tiene su propio login
+  # (POST /api/auth/login) y firma sus tokens (JWT, HMAC-SHA256) con una clave secreta, que NUNCA va
+  # aquí: en producción llega por la variable de entorno
+  #   APP_SECURITY_JWT_SECRET   al menos 32 caracteres aleatorios (openssl rand -base64 48)
+  # Si falta, la aplicación no arranca y lo dice. Opcionales: jwt.ttl (cuánto vale un token, por
+  # defecto 12h) y cors.allowed-origins (por defecto ninguno; por ejemplo,
+  # APP_SECURITY_CORS_ALLOWED_ORIGINS=https://app.example.com).
+  security:
+    jwt:
+      issuer: ${spring.application.name}
+  users:
+    # ELIMINAR junto con TestUsersLoader: usuarios de prueba admin/admin, customer/customer y
+    # consultant/consultant. Siempre false en producción (SecureDefaultsIntegrationTest lo vigila).
+    test-users:
+      enabled: false
+  # Paginación de los listados (PaginationProperties): ?page=0&size=20&sort=campo,desc
+  pagination:
+    default-size: 20
+    max-size: 100
+  products:
+    # ProductDemoDataLoader crea un catálogo de ejemplo al arrancar (encendido en el perfil dev)
+    demo-data:
+      enabled: false
+  orders:
+    # Una orden que nadie confirma en pending-ttl se cancela sola (OrderExpirationJob, cada interval)
+    expiration:
+      enabled: true
+      pending-ttl: 48h
+      interval: 15m
+      batch-size: 100
+    # OrderDemoDataLoader crea dos órdenes de ejemplo al arrancar (encendido en el perfil dev)
+    demo-data:
+      enabled: false
+  # Emails a los clientes (NotificationProperties). Apagado: solo se escriben en el log. Para enviarlos:
+  #   APP_NOTIFICATIONS_EMAIL_ENABLED=true
+  #   APP_NOTIFICATIONS_EMAIL_BASE_URL=https://api.tu-proveedor.com
+  #   APP_NOTIFICATIONS_EMAIL_FROM=no-reply@tu-dominio.com
+  notifications:
+    email:
+      enabled: false
+      from: no-reply@example.com
+      from-name: springboot-layered-starter
+      # Reintentos de un envío que falla por un error pasajero (red, 5xx, 429): 0,5 s, 1 s, 2 s
+      retry:
+        max-retries: 3
+        delay: 500ms
+        max-delay: 5s

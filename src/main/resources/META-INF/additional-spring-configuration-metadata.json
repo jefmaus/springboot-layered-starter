@@ -1,0 +1,34 @@
+{
+  "properties": [
+    {
+      "name": "app.events.resubmission.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Reintenta cada app.events.resubmission.interval los eventos cuyo listener falló (FailedEventResubmissionJob).",
+      "defaultValue": true
+    },
+    {
+      "name": "app.orders.demo-data.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Crea dos órdenes de ejemplo al arrancar (OrderDemoDataLoader). Encendido solo en el perfil dev.",
+      "defaultValue": false
+    },
+    {
+      "name": "app.orders.expiration.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Cancela cada app.orders.expiration.interval las órdenes que llevan PENDING más de pending-ttl (OrderExpirationJob).",
+      "defaultValue": true
+    },
+    {
+      "name": "app.products.demo-data.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Crea un catálogo de ejemplo al arrancar (ProductDemoDataLoader). Encendido solo en el perfil dev.",
+      "defaultValue": false
+    },
+    {
+      "name": "app.users.test-users.enabled",
+      "type": "java.lang.Boolean",
+      "description": "SOLO PARA PROBAR EL BACKEND: crea los usuarios admin/admin, customer/customer y consultant/consultant (TestUsersLoader). Encendido solo en el perfil dev. ELIMINAR junto con TestUsersLoader.",
+      "defaultValue": false
+    }
+  ]
+}

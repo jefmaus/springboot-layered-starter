@@ -1,0 +1,11 @@
+<section id="comunicacion">
+<p class="eyebrow">Comunicación</p>
+<h2>Funcionalidades que se avisan <span class="mark">sin perder nada</span></h2>
+<div class="cards cols-2">
+<div class="card"><h3>Consultar a otra</h3><p class="small">Por una interfaz de su api (por ejemplo, ProductCatalog), en la misma transacción. Nunca su service ni su model.</p></div>
+<div class="card"><h3>Avisar con eventos</h3><p class="small">El evento se guarda con la operación y se entrega después del commit. Si el aviso falla, se reintenta, y la operación no se deshace.</p></div>
+<div class="card"><h3>Servicios externos</h3><p class="small">RestClient con timeouts, reintentos solo ante errores pasajeros y un 502 claro si falla. Apagados en producción hasta encenderlos.</p></div>
+<div class="card"><h3>Tareas programadas</h3><p class="small">En lotes, con una transacción por elemento, para que un fallo no frene a los demás. Ejemplo: caducar órdenes pendientes.</p></div>
+</div>
+<aside>Spring Modulith se usa solo para los eventos: tabla event_publication como outbox. La entrega es al menos una vez, así que los listeners toleran duplicados.</aside>
+</section>

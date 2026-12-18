@@ -1,0 +1,12 @@
+<section id="datos" class="sand">
+<p class="eyebrow">Datos y API</p>
+<h2>PostgreSQL de verdad, <span class="mark">esquema versionado</span></h2>
+<div class="cards cols-3">
+<div class="card"><h3>Flyway manda</h3><p class="small">El esquema solo cambia con una migración nueva. Hibernate solo lo valida: si no coincide, la aplicación no arranca.</p></div>
+<div class="card"><h3>Listados paginados</h3><p class="small">?page, size y sort con tipos propios. Se ordena solo por campos permitidos, y cada uno tiene su índice.</p></div>
+<div class="card"><h3>Sin sorpresas</h3><p class="small">Bloqueo optimista (409 si dos editan a la vez), ids tipados, Money para importes y fechas en microsegundos.</p></div>
+</div>
+<div class="codebox" style="margin-top:48px">
+<p class="code">400 · 401 · 403 · 404 · 409 · 422 · 502  →  todos los errores como ProblemDetail (RFC 9457)</p>
+</div>
+</section>

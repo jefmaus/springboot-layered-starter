@@ -1,0 +1,15 @@
+<section id="operacion" class="sand">
+<p class="eyebrow">Operación</p>
+<h2>Lista para <span class="mark">producción</span></h2>
+<table>
+<tr><th>Puerto</th><th>Qué sirve</th><th>¿Se publica?</th></tr>
+<tr><td class="yes">8080</td><td>El API: todo exige token</td><td>Sí, detrás del balanceador</td></tr>
+<tr><td class="yes">8081</td><td>Actuator: liveness, readiness, info y métricas de Prometheus</td><td>Nunca: solo para el orquestador y Prometheus</td></tr>
+</table>
+<div class="cards cols-4" style="margin-top:48px">
+<div class="card"><h3>Logs JSON</h3><p class="small">Formato ECS, con el requestId de cada petición. Nunca tokens ni emails.</p></div>
+<div class="card"><h3>Métricas</h3><p class="small">Eventos fallidos o pendientes, listos para una alerta.</p></div>
+<div class="card"><h3>Docker</h3><p class="small">Imagen en capas, con Java 25 y sin usuario root.</p></div>
+<div class="card"><h3>CI</h3><p class="small">GitHub Actions en cada push, y Dependabot cada semana.</p></div>
+</div>
+</section>

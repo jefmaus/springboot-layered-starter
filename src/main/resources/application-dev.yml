@@ -1,0 +1,81 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  Perfil dev: comodidades para desarrollar en local. Nunca en producción.
+#  Se activa con SPRING_PROFILES_ACTIVE=dev; ./mvnw spring-boot:run lo activa solo.
+#  Solo contiene lo que cambia respecto a application.yml.
+#
+#  Antes de arrancar, levanta la base de datos y el correo (Mailpit): docker compose up -d
+# ─────────────────────────────────────────────────────────────────────────────
+spring:
+  # El PostgreSQL de compose.yaml. Estas credenciales son SOLO de ese contenedor local
+  # (escucha únicamente en 127.0.0.1); producción usa SPRING_DATASOURCE_*.
+  # Consultar la base: docker compose exec postgres psql -U app
+  datasource:
+    url: jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/app
+    username: app
+    password: app
+
+# Health con detalles (base, disco...): http://localhost:8081/actuator/health
+management:
+  endpoint:
+    health:
+      show-details: always
+
+# Swagger UI: http://localhost:8080/swagger-ui.html
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+
+# En desarrollo, el log en texto de siempre (no JSON), con el requestId de cada petición, y además
+# en logs/app.log (relativo a la carpeta desde la que arrancas): rota a los 10 MB y guarda 7 días.
+logging:
+  structured:
+    format:
+      console: ""
+  pattern:
+    correlation: "[%X{requestId:-}] "
+    file: "%-5level %d{dd/MM/yyyy HH:mm:ss} [%X{requestId:-}] %logger{36} - %msg%n"
+  file:
+    name: logs/app.log
+  logback:
+    rollingpolicy:
+      max-file-size: 10MB
+      max-history: 7
+  level:
+    # Cada SQL que ejecuta Hibernate, para ver qué consultas genera el código
+    org.hibernate.SQL: debug
+    # Para ver por qué Spring Security rechaza una petición, descomenta esta línea. Nunca en
+    # producción: el nivel debug escribe detalles de cada autenticación.
+    # org.springframework.security: debug
+
+app:
+  # Pide un token con POST http://localhost:8080/api/auth/login {"username":"admin","password":"admin"}
+  security:
+    jwt:
+      # Clave de DESARROLLO, pública porque está en el repositorio: solo vale en tu máquina. En
+      # producción la clave llega por APP_SECURITY_JWT_SECRET y es otra.
+      secret: dev-only-secret-not-for-production-0123456789
+    # Los servidores de desarrollo de los frontends habituales (React/Next, Angular, Vite)
+    cors:
+      allowed-origins:
+        - http://localhost:3000
+        - http://localhost:4200
+        - http://localhost:5173
+  users:
+    # ELIMINAR junto con TestUsersLoader: crea admin/admin, customer/customer y consultant/consultant
+    test-users:
+      enabled: true
+  products:
+    demo-data:
+      enabled: true
+  orders:
+    demo-data:
+      enabled: true
+  # Los emails llegan a Mailpit (compose.yaml): http://localhost:8025
+  notifications:
+    email:
+      enabled: true
+      base-url: http://localhost:${MAILPIT_PORT:8025}
+      from: tienda@example.com
+      from-name: Tienda (desarrollo)

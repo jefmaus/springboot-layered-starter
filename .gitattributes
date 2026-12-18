@@ -1,0 +1,5 @@
+# Finales de línea LF en todo el repositorio y en las copias de trabajo, también en Windows.
+# Spotless respeta esta configuración al formatear.
+* text=auto eol=lf
+*.cmd text eol=crlf
+/mvnw text eol=lf

@@ -1,0 +1,24 @@
+<section id="seguridad">
+<p class="eyebrow">Seguridad</p>
+<h2>Login propio con JWT; <span class="mark">los roles, en nuestra base</span></h2>
+<div style="display:flex;gap:56px">
+<div style="width:620px;display:flex;flex-direction:column;gap:28px">
+<p class="small"><b>Login:</b> POST /api/auth/login con usuario y contraseña (BCrypt) devuelve un JWT de 12 horas. Sin token válido, 401; lo que no es del API se niega.</p>
+<p class="small"><b>Usuarios propios:</b> los crea un ADMIN; varios roles por usuario. En dev: admin, customer y consultant.</p>
+<p class="small"><b>Lo ajeno no existe:</b> pedir la orden de otro responde 404.</p>
+<p class="small"><b>Auditoría:</b> created_by y updated_by en cada tabla, y eventos en el log security.audit.</p>
+</div>
+<div style="flex:1">
+<table>
+<tr><th>Acción</th><th>ADMIN</th><th>CUSTOMER</th><th>CONSULTANT</th></tr>
+<tr><td>Crear una orden</td><td class="yes">Sí</td><td>A su nombre</td><td>No</td></tr>
+<tr><td>Ver y listar órdenes</td><td class="yes">Todas</td><td>Solo las suyas</td><td>Todas</td></tr>
+<tr><td>Cancelar</td><td class="yes">Sí</td><td>Solo las suyas</td><td>No</td></tr>
+<tr><td>Confirmar</td><td class="yes">Sí</td><td>No</td><td>No</td></tr>
+<tr><td>Catálogo de productos</td><td class="yes">Sí</td><td>No</td><td>No</td></tr>
+<tr><td>Crear usuarios y dar roles</td><td class="yes">Sí</td><td>No</td><td>No</td></tr>
+</table>
+</div>
+</div>
+<aside>Los permisos por rol van con @PreAuthorize en cada endpoint (y en el service, lo que llaman tareas y listeners); los permisos por recurso, en el cuerpo del service con CurrentUser. El catálogo de productos se refiere a crear y editar productos.</aside>
+</section>

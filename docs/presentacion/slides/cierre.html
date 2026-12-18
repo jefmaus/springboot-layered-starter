@@ -1,0 +1,14 @@
+<section id="cierre" class="dark">
+<p class="eyebrow">Para verla funcionando</p>
+<h2>Del clon a la primera petición <span class="mark">en dos comandos</span></h2>
+<div class="codebox">
+<p class="code">docker compose up -d       # PostgreSQL y Mailpit</p>
+<p class="code">./mvnw spring-boot:run     # la aplicación con el perfil dev</p>
+</div>
+<div class="cards cols-3" style="margin-top:56px">
+<div><p class="tag gold">requests.http</p><p class="small" style="color:#D9D2C3">Inicia sesión como admin, customer y consultant (usuario = contraseña) y recorre cada caso.</p></div>
+<div><p class="tag gold">Swagger</p><p class="small" style="color:#D9D2C3">localhost:8080/swagger-ui.html, con el botón «Authorize».</p></div>
+<div><p class="tag gold">Mailpit</p><p class="small" style="color:#D9D2C3">localhost:8025, con los emails que manda la aplicación.</p></div>
+</div>
+<aside>Lo único sin probar: el CI de GitHub Actions y Dependabot, que corren cuando el repositorio esté en GitHub.</aside>
+</section>

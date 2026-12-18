@@ -1,0 +1,362 @@
+### ─────────────────────────────────────────────────────────────────────────────
+### springboot-layered-starter · peticiones de ejemplo
+###
+### Funcionan con la extensión REST Client de VS Code y con el cliente HTTP de
+### IntelliJ. En Postman: haz el mismo POST /api/auth/login, copia el accessToken y
+### pégalo en la pestaña Authorization → Bearer Token. Antes:
+###   docker compose up -d       PostgreSQL y Mailpit (los emails, en http://localhost:8025)
+###   ./mvnw spring-boot:run     perfil dev: usuarios de prueba, datos de ejemplo y Swagger
+###
+### 1. Inicia sesión (sección «Login»): cada token vale 12 horas.
+### 2. Crea los productos (sección «Catálogo»): la orden los usa por su id.
+### 3. Ejecuta «Crear una orden»: el resto usa su id ({{create.response.body.id}}).
+###
+### Usuarios de prueba (los crea TestUsersLoader solo en dev; usuario = contraseña):
+###   customer     CUSTOMER     (tiene dos órdenes de ejemplo)
+###   consultant   CONSULTANT   (ve todo, no cambia nada)
+###   admin        ADMIN        (puede todo, también crear usuarios)
+### luis (CUSTOMER) lo crea el admin en la sección «Login», para ver lo ajeno.
+### ─────────────────────────────────────────────────────────────────────────────
+
+@api = http://localhost:8080/api
+
+### ═══════════════════════ Login: usuario y contraseña → token ═══════════════════════
+
+### Login del cliente (CUSTOMER) → 200 {"accessToken": "eyJ...", "tokenType": "Bearer", "expiresIn": 43200}
+# @name customer
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "customer", "password": "customer" }
+
+### Login del consultor (CONSULTANT)
+# @name consultant
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "consultant", "password": "consultant" }
+
+### Login del administrador (ADMIN)
+# @name admin
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "admin" }
+
+### Crear a luis, otro CUSTOMER (solo ADMIN) → 201 + Location. La contraseña se guarda como hash
+### BCrypt. La segunda vez → 409 (el usuario ya existe): sigue con el login de abajo.
+POST {{api}}/users
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "username": "luis", "password": "clave-de-luis", "email": "luis@example.com", "roles": ["CUSTOMER"] }
+
+### Login de luis
+# @name luis
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "luis", "password": "clave-de-luis" }
+
+### 401 · contraseña incorrecta, o un usuario que no existe: la misma respuesta
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "otra" }
+
+### 400 · faltan el usuario y la contraseña
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{}
+
+### ═══════════════════════ Catálogo ═══════════════════════
+
+### Ver el catálogo (cualquier rol) → 200: los activos, del más barato al más caro
+GET {{api}}/products?active=true&sort=price
+Authorization: Bearer {{customer.response.body.accessToken}}
+
+### Crear un producto como admin → 201. El SKU lleva la hora para poder repetir la petición
+# @name keyboard
+POST {{api}}/products
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "sku": "TECLADO-{{$timestamp}}", "name": "Teclado", "price": 10.00 }
+
+### Otro producto
+# @name monitor
+POST {{api}}/products
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "sku": "MONITOR-{{$timestamp}}", "name": "Monitor", "price": 150.50 }
+
+### 409 · SKU repetido
+POST {{api}}/products
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "sku": "{{keyboard.response.body.sku}}", "name": "Otro teclado", "price": 12.00 }
+
+### 403 · customer (CUSTOMER) ve el catálogo, pero no lo cambia
+POST {{api}}/products
+Authorization: Bearer {{customer.response.body.accessToken}}
+Content-Type: application/json
+
+{ "sku": "PIRATA-1", "name": "Pirata", "price": 1 }
+
+### ═══════════════════════ Camino feliz ═══════════════════════
+
+### Crear una orden como customer → 201 Created + cabecera Location. La orden es de customer: el cliente
+### sale del token, no del cuerpo. El nombre y el precio salen del catálogo: el cliente solo
+### manda productId y quantity. controller → service → catálogo (products.api) → model → PostgreSQL
+# @name create
+POST {{api}}/orders
+Authorization: Bearer {{customer.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "productId": "{{keyboard.response.body.id}}", "quantity": 2 },
+    { "productId": "{{monitor.response.body.id}}", "quantity": 1 }
+  ]
+}
+
+### Consultarla → 200 (status PENDING, total 170.50)
+GET {{api}}/orders/{{create.response.body.id}}
+Authorization: Bearer {{customer.response.body.accessToken}}
+
+### Listar las de customer → 200: solo las suyas (las dos de ejemplo y la nueva), la más nueva primero
+### Respuesta: {content: [resúmenes sin líneas], page, size, totalElements, totalPages}
+GET {{api}}/orders
+Authorization: Bearer {{customer.response.body.accessToken}}
+
+### Listar de 1 en 1, segunda página
+GET {{api}}/orders?page=1&size=1
+Authorization: Bearer {{customer.response.body.accessToken}}
+
+### Listar todas como consultant, ordenadas por total (desc) y, a igual total, por cliente
+GET {{api}}/orders?sort=total,desc&sort=customerId
+Authorization: Bearer {{consultant.response.body.accessToken}}
+
+### Filtrar por estado y por cliente (consultant o admin; el id de customer sale de su orden)
+GET {{api}}/orders?status=PENDING&customerId={{create.response.body.customerId}}
+Authorization: Bearer {{consultant.response.body.accessToken}}
+
+### Confirmarla como admin → 200 (CONFIRMED). Después del commit, customer recibe un email:
+### míralo en http://localhost:8025
+POST {{api}}/orders/{{create.response.body.id}}/confirm
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### Confirmarla otra vez → 409 (Order no permite CONFIRMED → CONFIRMED)
+POST {{api}}/orders/{{create.response.body.id}}/confirm
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### Cancelarla como customer → 200 (CONFIRMED → CANCELLED está permitido, y la orden es suya).
+### Llega el email de cancelación
+POST {{api}}/orders/{{create.response.body.id}}/cancel
+Authorization: Bearer {{customer.response.body.accessToken}}
+
+### Cancelarla otra vez → 409 (CANCELLED es un estado final)
+POST {{api}}/orders/{{create.response.body.id}}/cancel
+Authorization: Bearer {{customer.response.body.accessToken}}
+
+### ═══════════════════════ El catálogo manda en el precio ═══════════════════════
+
+### Subir el precio del monitor y retirarlo (ADMIN) → 200
+PUT {{api}}/products/{{monitor.response.body.id}}
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "name": "Monitor", "price": 199.99, "active": false }
+
+### La orden ya creada no cambia: guarda una copia del nombre y del precio (sigue en 150.50)
+GET {{api}}/orders/{{create.response.body.id}}
+Authorization: Bearer {{customer.response.body.accessToken}}
+
+### 422 · pedir un producto retirado (Producto no disponible, con su productId)
+POST {{api}}/orders
+Authorization: Bearer {{customer.response.body.accessToken}}
+Content-Type: application/json
+
+{ "items": [ { "productId": "{{monitor.response.body.id}}", "quantity": 1 } ] }
+
+### ═══════════════════════ Seguridad: quién puede qué ═══════════════════════
+
+### 401 · sin token (en ProblemDetail, con WWW-Authenticate: Bearer)
+GET {{api}}/orders
+
+### 401 · token inválido (en logs/app.log: event=AUTHENTICATION_FAILED, nunca el token)
+GET {{api}}/orders
+Authorization: Bearer esto-no-es-un-token
+
+### 404 · luis pide la orden de customer: para él no existe (404, no 403, para no revelar que existe)
+GET {{api}}/orders/{{create.response.body.id}}
+Authorization: Bearer {{luis.response.body.accessToken}}
+
+### 403 · customer pide las órdenes de otro cliente
+GET {{api}}/orders?customerId=00000000-0000-0000-0000-000000000001
+Authorization: Bearer {{customer.response.body.accessToken}}
+
+### 403 · solo ADMIN confirma (en logs/app.log: event=ACCESS_DENIED)
+POST {{api}}/orders/{{create.response.body.id}}/confirm
+Authorization: Bearer {{customer.response.body.accessToken}}
+
+### 403 · el consultor solo lee: no crea órdenes
+POST {{api}}/orders
+Authorization: Bearer {{consultant.response.body.accessToken}}
+Content-Type: application/json
+
+{ "items": [ { "productId": "{{keyboard.response.body.id}}", "quantity": 1 } ] }
+
+### ═══════════════════════ Usuarios ═══════════════════════
+
+### Mi perfil (cualquier usuario autenticado): id, username, email, enabled y roles
+GET {{api}}/users/me
+Authorization: Bearer {{customer.response.body.accessToken}}
+
+### El perfil de luis, para usar su id abajo
+# @name meLuis
+GET {{api}}/users/me
+Authorization: Bearer {{luis.response.body.accessToken}}
+
+### Listar usuarios (ADMIN), paginado; filtrar por rol y ordenar por email
+GET {{api}}/users?role=CUSTOMER&sort=email
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### 403 · un CUSTOMER no lista usuarios
+GET {{api}}/users
+Authorization: Bearer {{customer.response.body.accessToken}}
+
+### Darle a luis los roles CUSTOMER y CONSULTANT (ADMIN; reemplaza todos sus roles)
+### En logs/app.log: event=ROLES_CHANGED actor=<id del admin> user=<id de luis> from=[CUSTOMER] to=[CONSULTANT, CUSTOMER]
+PUT {{api}}/users/{{meLuis.response.body.id}}/roles
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "roles": ["CUSTOMER", "CONSULTANT"] }
+
+### Deshabilitar a luis (ADMIN)
+POST {{api}}/users/{{meLuis.response.body.id}}/disable
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### 401 · luis ya no entra, aunque su token no haya caducado
+GET {{api}}/users/me
+Authorization: Bearer {{luis.response.body.accessToken}}
+
+### Volver a habilitarlo (ADMIN)
+POST {{api}}/users/{{meLuis.response.body.id}}/enable
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### Dejar a luis como estaba (solo CUSTOMER)
+PUT {{api}}/users/{{meLuis.response.body.id}}/roles
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "roles": ["CUSTOMER"] }
+
+### 400 · un rol que no existe
+PUT {{api}}/users/{{meLuis.response.body.id}}/roles
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "roles": ["SUPERADMIN"] }
+
+### ═══════════════════════ Errores: cada uno nace en una capa ═══════════════════════
+
+### 400 · dto: faltan productId y quantity. Bean Validation lo para antes de llegar al service
+POST {{api}}/orders
+Authorization: Bearer {{customer.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "items": [ { "productName": "Teclado", "unitPrice": 5 } ]
+}
+
+### 400 · controller: el id no es un UUID
+GET {{api}}/orders/no-es-un-uuid
+Authorization: Bearer {{customer.response.body.accessToken}}
+
+### 400 · controller: el cuerpo no es un JSON válido
+POST {{api}}/orders
+Authorization: Bearer {{customer.response.body.accessToken}}
+Content-Type: application/json
+
+{ esto no es json
+
+### 400 · shared.web: paginación fuera de rango (todos los errores juntos)
+GET {{api}}/orders?page=-1&size=500&sort=createdAt,sideways
+Authorization: Bearer {{customer.response.body.accessToken}}
+
+### 400 · repository: no se puede ordenar por un campo que no está en la lista permitida
+GET {{api}}/orders?sort=version
+Authorization: Bearer {{customer.response.body.accessToken}}
+
+### 400 · mapper: estado desconocido en el filtro
+GET {{api}}/orders?status=SHIPPED
+Authorization: Bearer {{customer.response.body.accessToken}}
+
+### 404 · service: el repository no encuentra la orden
+GET {{api}}/orders/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### 422 · model: la cantidad debe ser mayor que cero (el campo llegó: el DTO lo deja pasar, OrderItem no)
+POST {{api}}/orders
+Authorization: Bearer {{customer.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "items": [ { "productId": "{{keyboard.response.body.id}}", "quantity": 0 } ]
+}
+
+### 422 · model: una orden necesita al menos una línea
+POST {{api}}/orders
+Authorization: Bearer {{customer.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "items": []
+}
+
+### 422 · model: el admin no puede quitarse a sí mismo el rol ADMIN
+# @name meAdmin
+GET {{api}}/users/me
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+###
+PUT {{api}}/users/{{meAdmin.response.body.id}}/roles
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "roles": ["CUSTOMER"] }
+
+### ═══════════════════════ Documentación ═══════════════════════
+
+### Contrato OpenAPI (Swagger UI en http://localhost:8080/swagger-ui.html, con el botón «Authorize»
+### para pegar un token). Solo con el perfil dev, y sin token.
+GET http://localhost:8080/v3/api-docs
+
+### ═══════════════════════ Operación: Actuator (puerto 8081, sin token) ═══════════════════════
+### El puerto 8081 nunca se publica fuera: lo usan el orquestador y Prometheus (ADR 0008).
+
+### ¿Hay que reiniciarla? (liveness: no mira la base)
+GET http://localhost:8081/actuator/health/liveness
+
+### ¿Puede recibir tráfico? (readiness: necesita la base)
+GET http://localhost:8081/actuator/health/readiness
+
+### Health con detalles (solo en dev: en producción, sin detalles)
+GET http://localhost:8081/actuator/health
+
+### Artefacto, versión y Java
+GET http://localhost:8081/actuator/info
+
+### Métricas para Prometheus. Busca app_events_publications y http_server_requests_seconds
+GET http://localhost:8081/actuator/prometheus
+
+### Toda respuesta del API lleva X-Request-Id; si lo mandas, se respeta (búscalo en logs/app.log)
+GET {{api}}/orders
+Authorization: Bearer {{customer.response.body.accessToken}}
+X-Request-Id: prueba-manual-0001
+

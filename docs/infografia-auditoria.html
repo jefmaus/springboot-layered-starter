@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auditoría: cómo funciona en este proyecto</title>
+<style>
+  :root {
+    --bg: #f6f4ef; --paper: #ffffff; --ink: #1d2433; --muted: #5d6677; --line: #e2ded4;
+    --blue: #2f6fde; --blue-soft: #e5eefc;
+    --violet: #7a4fd6; --violet-soft: #efe8fc;
+    --amber: #c98512; --amber-soft: #fbf1dc;
+    --green: #1f9d63; --green-soft: #e1f5ea;
+    --red: #d1423a; --red-soft: #fbe5e3;
+    --gray-soft: #eef0f3;
+    --code-bg: #1e2230; --code-ink: #e6e9f2;
+    --radius: 14px;
+    --shadow: 0 1px 2px rgba(20,24,36,.06), 0 6px 20px rgba(20,24,36,.06);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  code, pre { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+  code { background: var(--gray-soft); padding: 1px 6px; border-radius: 6px; font-size: .9em; }
+  pre { margin: 10px 0 0; background: var(--code-bg); color: var(--code-ink); padding: 14px 16px; border-radius: 10px; overflow-x: auto; font-size: 13.5px; line-height: 1.6; }
+  pre .k { color: #c4a5ff; } pre .c { color: #8a93a8; } pre .s { color: #8fd6a8; } pre .a { color: #ffcf7a; }
+
+  nav.top { position: sticky; top: 0; z-index: 50; background: rgba(246,244,239,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  nav.top .inner { max-width: 1100px; margin: 0 auto; padding: 10px 20px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  nav.top b { margin-right: 10px; font-size: 14px; }
+  nav.top a { font-size: 13px; text-decoration: none; color: var(--muted); padding: 4px 10px; border-radius: 999px; }
+  nav.top a:hover { background: var(--paper); color: var(--ink); }
+
+  main { max-width: 1100px; margin: 0 auto; padding: 0 20px 80px; }
+  section { padding: 52px 0 8px; }
+  h1 { font-size: clamp(30px, 4.6vw, 48px); line-height: 1.1; margin: 0 0 14px; letter-spacing: -.02em; }
+  h2 { font-size: clamp(24px, 3vw, 32px); margin: 0 0 6px; letter-spacing: -.01em; }
+  h3 { font-size: 18px; margin: 0 0 8px; }
+  .kicker { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--violet); margin-bottom: 8px; }
+  .lead { font-size: 19px; color: var(--muted); margin: 0 0 26px; }
+  .card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px; }
+  .grid { display: grid; gap: 16px; }
+  .g3 { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+  .g2 { grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); }
+  .pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; }
+  .pill.blue { background: var(--blue-soft); color: var(--blue); }
+  .pill.violet { background: var(--violet-soft); color: var(--violet); }
+  .pill.amber { background: var(--amber-soft); color: var(--amber); }
+  .pill.green { background: var(--green-soft); color: var(--green); }
+  .pill.red { background: var(--red-soft); color: var(--red); }
+  .callout { border-left: 4px solid var(--amber); background: var(--amber-soft); padding: 14px 18px; border-radius: 0 var(--radius) var(--radius) 0; margin: 18px 0; }
+  .callout.green { border-color: var(--green); background: var(--green-soft); }
+  .callout.blue { border-color: var(--blue); background: var(--blue-soft); }
+  .callout.red { border-color: var(--red); background: var(--red-soft); }
+
+  /* hero */
+  .hero { padding-top: 48px; }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-top: 8px; }
+  .two .card { border-top: 5px solid var(--blue); }
+  .two .card:nth-child(2) { border-top-color: var(--violet); }
+  .two .card .big { font-size: 34px; }
+  .analogy { display: flex; gap: 16px; align-items: center; }
+  .analogy .em { font-size: 44px; }
+
+  /* checklist */
+  .check { list-style: none; padding: 0; margin: 0; counter-reset: c; }
+  .check li { counter-increment: c; display: flex; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .check li:last-child { border-bottom: 0; }
+  .check li::before { content: counter(c); flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--green); color: #fff; display: grid; place-items: center; font-weight: 700; }
+
+  /* flow animation */
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 14px; }
+  button { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); padding: 7px 14px; border-radius: 10px; cursor: pointer; box-shadow: var(--shadow); }
+  button:hover { border-color: var(--blue); }
+  button.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+  button:disabled { opacity: .45; cursor: default; }
+  .flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .stage { background: var(--paper); border: 2px solid var(--line); border-radius: 12px; padding: 12px; position: relative; transition: all .35s; opacity: .45; }
+  .stage .ic { font-size: 26px; }
+  .stage b { display: block; font-size: 14px; margin-top: 2px; }
+  .stage small { color: var(--muted); font-size: 12px; display: block; }
+  .stage.active { opacity: 1; border-color: var(--blue); box-shadow: 0 0 0 4px var(--blue-soft); transform: translateY(-3px); }
+  .stage.done { opacity: 1; border-color: var(--green); background: var(--green-soft); }
+  .stage.bad { opacity: 1; border-color: var(--red); background: var(--red-soft); }
+  .stepinfo { margin-top: 14px; border-left: 5px solid var(--blue); min-height: 120px; }
+  .stepinfo .data { margin-top: 10px; background: var(--code-bg); color: var(--code-ink); border-radius: 10px; padding: 10px 14px; font-size: 13px; white-space: pre-wrap; font-family: ui-monospace, Consolas, monospace; }
+
+  /* row table */
+  .rowdemo { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  td.flash { animation: flash 1.2s ease; }
+  @keyframes flash { 0% { background: var(--amber-soft); } 100% { background: transparent; } }
+  td.audit, th.audit { background: var(--violet-soft); }
+  .logline { font: 13px/1.6 ui-monospace, Consolas, monospace; background: var(--code-bg); color: var(--code-ink); border-radius: 10px; padding: 12px 14px; overflow-x: auto; margin-top: 8px; white-space: pre; }
+  .logline .ev { color: #ffcf7a; font-weight: 700; } .logline .kk { color: #9fb7ff; }
+
+  /* layers */
+  .layers { display: grid; gap: 8px; }
+  .layer { display: flex; gap: 12px; align-items: center; padding: 12px 16px; border-radius: 12px; background: var(--paper); border: 1px solid var(--line); box-shadow: var(--shadow); cursor: pointer; transition: transform .15s, border-color .15s; }
+  .layer:hover, .layer.on { transform: translateX(4px); border-color: var(--violet); }
+  .layer .t { font-weight: 700; } .layer .f { font-size: 12px; color: var(--muted); }
+  .layer .tag { margin-left: auto; }
+  #layerinfo { margin-top: 14px; border-left: 5px solid var(--violet); }
+
+  details { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 12px 18px; margin-bottom: 10px; box-shadow: var(--shadow); }
+  summary { cursor: pointer; font-weight: 700; }
+  details p { margin: 10px 0 0; color: var(--muted); }
+  footer { color: var(--muted); font-size: 13px; margin-top: 50px; text-align: center; }
+</style>
+</head>
+<body>
+
+<nav class="top"><div class="inner">
+  <b>🔍 Auditoría</b>
+  <a href="#que">Qué es</a>
+  <a href="#hacer">Qué debo hacer</a>
+  <a href="#flujo">Paso a paso</a>
+  <a href="#piezas">Las piezas</a>
+  <a href="#eventos">Eventos de seguridad</a>
+  <a href="#faq">Preguntas</a>
+</div></nav>
+
+<main>
+
+<!-- ============ QUÉ ES ============ -->
+<section class="hero" id="que">
+  <div class="kicker">Auditoría en springboot-layered-starter</div>
+  <h1>¿Quién hizo qué, y cuándo?</h1>
+  <p class="lead">La auditoría es el “cuaderno de firmas” de la aplicación: cada vez que alguien guarda algo, el sistema anota
+  <b>quién</b> fue y <b>cuándo</b>, sin que el programador tenga que acordarse de hacerlo.</p>
+
+  <div class="card analogy" style="margin-bottom:16px">
+    <div class="em">📒</div>
+    <div>Piensa en un libro de visitas de un edificio: cada vez que alguien entra o cambia algo, firma con su nombre y la hora.
+    Aquí lo hace el sistema solo, y nadie puede “olvidarse” de firmar.</div>
+  </div>
+
+  <div class="two">
+    <div class="card">
+      <div class="big">🗂️</div>
+      <h3>Parte 1 · Firmas en cada fila</h3>
+      <p>Cada registro de la base de datos lleva 3 columnas: quién lo creó, quién lo cambió por última vez y cuándo.
+      Responde a: <i>“¿quién tocó esta orden?”</i></p>
+      <span class="pill blue">Spring Data JPA Auditing</span>
+    </div>
+    <div class="card">
+      <div class="big">📜</div>
+      <h3>Parte 2 · Log de eventos de seguridad</h3>
+      <p>Un log normal (SLF4J + Logback), <b>no una tabla</b>: una línea por cada evento importante (login, usuario creado, cambio de roles, acceso rechazado).
+      Responde a: <i>“¿qué pasó en el sistema?”</i></p>
+      <span class="pill violet">Logger <code>security.audit</code></span>
+    </div>
+  </div>
+  <div class="callout blue">Las dos partes son independientes. La primera vive en la <b>base de datos</b> y es la auditoría propiamente dicha; la segunda es solo un <b>log</b> con un nombre propio y <b>no guarda nada en la base de datos</b>.</div>
+</section>
+
+<!-- ============ QUÉ DEBO HACER ============ -->
+<section id="hacer">
+  <div class="kicker">Para quien programa</div>
+  <h2>¿Qué debo hacer para que una entidad quede auditada?</h2>
+  <p class="lead">Muy poco. La auditoría ya está encendida para todo el proyecto: solo hay que sumarse.</p>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3>✅ Los 2 pasos</h3>
+      <ol class="check">
+        <li><div><b>Heredar de <code>AuditedEntity</code></b><br>Una sola palabra en la entity. No hay que copiar campos ni anotaciones.</div></li>
+        <li><div><b>Agregar las 3 columnas en la migración Flyway</b><br><code>created_by</code>, <code>updated_by</code> y <code>updated_at</code>, todas <code>NOT NULL</code>. Si faltan, la aplicación no arranca (<code>ddl-auto: validate</code>).</div></li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3>🚫 Lo que NO hay que hacer</h3>
+      <ul>
+        <li>No escribir <code>createdBy</code> ni <code>updatedAt</code> a mano.</li>
+        <li>No tocar el model: el dominio no sabe que existe la auditoría.</li>
+        <li>No activar nada: <code>@EnableJpaAuditing</code> ya está en <code>JpaAuditingConfig</code>.</li>
+        <li>No pasar el usuario desde el controller.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card">
+      <h3>1 · La entity</h3>
+<pre><span class="k">@Entity</span>
+<span class="k">@Table</span>(name = <span class="s">"customers"</span>)
+<span class="k">public class</span> CustomerEntity <span class="a">extends AuditedEntity</span> {
+    <span class="c">// solo tus columnas de negocio…</span>
+}</pre>
+    </div>
+    <div class="card">
+      <h3>2 · La migración</h3>
+<pre>create table customers (
+    id         uuid not null,
+    <span class="c">-- … tus columnas …</span>
+    <span class="a">created_by varchar(64) not null,
+    updated_by varchar(64) not null,
+    updated_at timestamp(6) with time zone not null,</span>
+    version    bigint not null,
+    constraint pk_customers primary key (id)
+);</pre>
+    </div>
+  </div>
+
+  <div class="callout green"><b>¿Es para todas las entidades?</b> Para todas las que <i>hereden</i> de <code>AuditedEntity</code>.
+  Hoy: <code>OrderEntity</code>, <code>ProductEntity</code> y <code>UserEntity</code>. La receta de nueva funcionalidad (<code>/new-feature</code>) ya lo incluye.</div>
+</section>
+
+<!-- ============ PASO A PASO ============ -->
+<section id="flujo">
+  <div class="kicker">Animación</div>
+  <h2>Paso a paso: qué ocurre al guardar</h2>
+  <p class="lead">Ejemplo: un administrador confirma una orden. Pulsa <b>Reproducir</b> o avanza paso a paso.</p>
+
+  <div class="controls">
+    <button class="primary" id="play">▶ Reproducir</button>
+    <button id="prev">◀ Anterior</button>
+    <button id="next">Siguiente ▶</button>
+    <button id="reset">↺ Reiniciar</button>
+    <span class="pill amber" id="who">Sin ejecutar</span>
+  </div>
+  <div class="flow" id="stages"></div>
+  <div class="card stepinfo" id="stepinfo"></div>
+
+  <h3 style="margin-top:28px">Lo que queda en la fila de la tabla <code>orders</code></h3>
+  <div class="card rowdemo">
+    <table>
+      <thead><tr><th>id</th><th>status</th><th class="audit">created_by</th><th class="audit">updated_by</th><th class="audit">updated_at</th></tr></thead>
+      <tbody><tr>
+        <td>7f3a…</td><td id="c-status">PENDING</td>
+        <td class="audit" id="c-cb">ana</td><td class="audit" id="c-ub">ana</td><td class="audit" id="c-ua">10:02:11.482913</td>
+      </tr></tbody>
+    </table>
+    <p style="color:var(--muted);font-size:14px;margin:10px 0 0">Observa cómo, al confirmar, cambian <code>updated_by</code> y <code>updated_at</code>, pero <code>created_by</code> se queda igual.</p>
+  </div>
+</section>
+
+<!-- ============ PIEZAS ============ -->
+<section id="piezas">
+  <div class="kicker">Librería y anotaciones</div>
+  <h2>Las piezas: qué es de quién</h2>
+  <p class="lead">No hay librería extra: todo viene de <b>Spring Data JPA</b>, que ya está en el proyecto. Pulsa cada pieza.</p>
+
+  <div class="layers" id="layers"></div>
+  <div class="card" id="layerinfo"></div>
+
+  <div class="callout red" style="margin-top:22px"><b>Dos detalles importantes</b><br>
+  • <code>created_by</code> tiene <code>updatable = false</code>: los mappers crean una entity nueva en cada guardado y JPA la fusiona con la fila; sin esa marca, el <code>UPDATE</code> borraría quién la creó.<br>
+  • Si se guarda sin usuario autenticado, el guardado <b>falla</b> (columna <code>NOT NULL</code>). Es a propósito: toda escritura debe tener un responsable.</div>
+
+  <h3 style="margin-top:24px">¿Quién es “el usuario” cuando no hay una petición?</h3>
+  <div class="grid g3">
+    <div class="card"><span class="pill blue">Petición HTTP</span><p>El usuario autenticado por el token JWT.</p></div>
+    <div class="card"><span class="pill violet">Tarea o listener</span><p><code>RunAs.system(...)</code> → se anota <code>system</code>.</p></div>
+    <div class="card"><span class="pill amber">Datos de ejemplo</span><p>También con <code>RunAs</code>: <code>system</code> o el usuario indicado.</p></div>
+  </div>
+</section>
+
+<!-- ============ EVENTOS ============ -->
+<section id="eventos">
+  <div class="kicker">Parte 2</div>
+  <h2>El log de eventos de seguridad</h2>
+  <p class="lead">Una clase, <code>SecurityEvents</code>, escribe con <code>log.info(...)</code> una línea por evento. Es el mismo logging de siempre
+  (API <b>SLF4J</b>, implementación <b>Logback</b>); lo único especial es que usa el nombre de logger <code>security.audit</code>,
+  para poder filtrar esas líneas y enviarlas aparte (a un SIEM, por ejemplo) sin tocar el código.</p>
+
+  <div class="card">
+    <table>
+      <thead><tr><th>Evento</th><th>Cuándo ocurre</th><th>Se escribe</th></tr></thead>
+      <tbody>
+        <tr><td><span class="pill green">LOGIN</span></td><td>Un usuario inicia sesión</td><td>al momento</td></tr>
+        <tr><td><span class="pill blue">USER_CREATED</span></td><td>Un ADMIN crea un usuario</td><td>tras el commit</td></tr>
+        <tr><td><span class="pill blue">ROLES_CHANGED</span></td><td>Se cambian los roles de un usuario</td><td>tras el commit</td></tr>
+        <tr><td><span class="pill blue">USER_DISABLED / USER_ENABLED</span></td><td>Se bloquea o desbloquea un usuario</td><td>tras el commit</td></tr>
+        <tr><td><span class="pill amber">ACCESS_DENIED</span></td><td>Autenticado, pero su rol no alcanza (403)</td><td>al momento</td></tr>
+        <tr><td><span class="pill red">AUTHENTICATION_FAILED</span></td><td>Login fallido o token inválido (401)</td><td>al momento</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 style="margin-top:22px">Así se ve en el log <small style="color:var(--muted);font-weight:400">(pulsa un evento)</small></h3>
+  <div class="controls" id="evbtns"></div>
+  <div class="logline" id="evline"></div>
+
+  <h3 style="margin-top:26px">Dónde se guarda físicamente</h3>
+  <p class="lead" style="font-size:16px">Lo decide Logback según el perfil. <code>security.audit</code> no tiene archivo propio: sus líneas van al mismo destino que el resto del log.</p>
+  <div class="grid g2">
+    <div class="card" style="border-top:5px solid var(--green)">
+      <h3>🧪 Desarrollo (perfil <code>dev</code>)</h3>
+      <table>
+        <tr><th>Dónde</th><td>Consola y archivo <code>logs/app.log</code> (relativo a la carpeta desde la que arrancas)</td></tr>
+        <tr><th>Formato</th><td>Texto con el <code>requestId</code></td></tr>
+        <tr><th>Tamaño máximo</th><td><b>10 MB</b> por archivo; al llegar, rota (crea uno nuevo)</td></tr>
+        <tr><th>Retención</th><td><b>7 días</b> de archivos rotados; los más viejos se borran</td></tr>
+      </table>
+    </div>
+    <div class="card" style="border-top:5px solid var(--blue)">
+      <h3>🚀 Producción (sin perfil)</h3>
+      <table>
+        <tr><th>Dónde</th><td>Solo la <b>salida estándar</b>. No hay archivos</td></tr>
+        <tr><th>Formato</th><td>JSON (ECS), con <code>requestId</code>, nombre y versión del servicio</td></tr>
+        <tr><th>Tamaño y retención</th><td>No los controla la aplicación: los define quien recoge la salida (Docker, Kubernetes, un SIEM…)</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="callout">Los 10 MB y los 7 días vienen de <code>application-dev.yml</code> (<code>logging.logback.rollingpolicy</code>). No hay un tope al tamaño total de la carpeta <code>logs/</code> (queda el valor por defecto de Spring Boot, sin límite), y <code>logs/</code> está en <code>.gitignore</code>.</div>
+
+  <div class="grid g2" style="margin-top:18px">
+    <div class="card">
+      <h3>⏱️ ¿Por qué “tras el commit”?</h3>
+      <p>Si la transacción se revierte, el cambio nunca ocurrió. Escribir la línea al final evita que la bitácora
+      afirme algo falso. El service solo llama al método dentro de su <code>@Transactional</code>; <code>SecurityEvents</code> decide cuándo escribir.</p>
+    </div>
+    <div class="card">
+      <h3>🔒 Qué nunca se registra</h3>
+      <p>Tokens, cabeceras <code>Authorization</code>, contraseñas ni emails. A los usuarios se les identifica por su id.
+      En producción cada línea sale en JSON con el <code>requestId</code> de la petición.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FAQ ============ -->
+<section id="faq">
+  <div class="kicker">Dudas frecuentes</div>
+  <h2>Preguntas y respuestas</h2>
+
+  <details><summary>¿Por qué <code>AuditedEntity</code> no tiene <code>created_at</code>?</summary>
+    <p>La fecha de creación es un dato del negocio y ya la tiene cada model (por ejemplo <code>Order.createdAt</code>). La auditoría solo agrega lo que falta: quién y la última modificación.</p></details>
+  <details><summary>¿Guarda el historial de todos los cambios de una fila?</summary>
+    <p>No. Las columnas solo guardan <b>el último</b> cambio. El historial de cambios de seguridad (roles, altas, bloqueos) queda en los logs de <code>security.audit</code>. No existe una tabla de historial por fila.</p></details>
+  <details><summary>¿Tengo que pasar el usuario desde el controller o el service?</summary>
+    <p>No. Spring Data lo pide solo a <code>SecurityAuditorAware</code>, que lo lee del contexto de seguridad. Solo el paquete <code>shared.security</code> lee <code>SecurityContextHolder</code> (lo vigila ArchUnit).</p></details>
+  <details><summary>¿Y si el código corre en otro hilo (tarea, listener, <code>CompletableFuture</code>)?</summary>
+    <p>El contexto de seguridad no pasa entre hilos. Hay que envolver el trabajo en <code>RunAs.system(...)</code> o <code>RunAs.user(...)</code>; si no, el guardado falla por no tener responsable.</p></details>
+  <details><summary>¿Un usuario puede falsificar su nombre en <code>created_by</code>?</summary>
+    <p>No. El valor sale del token ya validado, nunca del cuerpo de la petición.</p></details>
+  <details><summary>¿Cómo agrego un evento de seguridad nuevo?</summary>
+    <p>Un método estático nuevo en <code>SecurityEvents</code> (<code>event=NOMBRE clave=valor…</code>) y se llama desde el service, dentro de su <code>@Transactional</code>. Nunca incluyas tokens, emails ni contraseñas.</p></details>
+
+  <footer>Archivos clave: <code>shared/entity/AuditedEntity</code> · <code>shared/repository/jpa/JpaAuditingConfig</code> · <code>shared/security/SecurityAuditorAware</code> · <code>shared/security/SecurityEvents</code></footer>
+</section>
+
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+
+/* ---------- flujo de guardado ---------- */
+const stages = [
+  { ic: '👤', n: 'Petición', s: 'ADMIN confirma la orden',
+    t: '1 · Llega la petición', d: 'El administrador llama a POST /api/orders/{id}/confirm con su token. La seguridad valida el JWT y deja al usuario “autenticado” en el contexto de la petición.',
+    data: 'Authorization: Bearer eyJ…\nusuario autenticado: admin', who: 'admin', row: null },
+  { ic: '⚙️', n: 'Service', s: 'aplica la regla y guarda',
+    t: '2 · El service guarda', d: 'OrderService carga la orden, el model aplica la regla (order.confirm()) y se llama a repository.save(). El service no menciona la auditoría ni al usuario.',
+    data: 'order.confirm();\nrepository.save(order);', who: 'admin', row: null },
+  { ic: '🔔', n: 'Listener JPA', s: 'AuditingEntityListener',
+    t: '3 · JPA avisa antes de escribir', d: 'Como AuditedEntity declara @EntityListeners(AuditingEntityListener.class), Spring Data se entera justo antes del INSERT o UPDATE y se pone a llenar los campos.',
+    data: '@PreUpdate → AuditingEntityListener', who: 'admin', row: null },
+  { ic: '🙋', n: '¿Quién?', s: 'SecurityAuditorAware',
+    t: '4 · Pregunta quién guarda', d: 'Llama a SecurityAuditorAware.getCurrentAuditor(). Lee el contexto de seguridad: si hay un usuario autenticado devuelve su nombre; dentro de RunAs.system devuelve “system”; sin nadie, devuelve vacío.',
+    data: 'getCurrentAuditor() → Optional.of("admin")', who: 'admin', row: null },
+  { ic: '🕒', n: '¿Cuándo?', s: 'DateTimeProvider',
+    t: '5 · Pregunta la hora', d: 'El DateTimeProvider de JpaAuditingConfig da la hora actual, recortada a microsegundos (la precisión de PostgreSQL).',
+    data: 'Instant.now().truncatedTo(MICROS)\n→ 2026-12-17T10:05:42.318204Z', who: 'admin', row: null },
+  { ic: '✍️', n: 'Rellena', s: 'campos anotados',
+    t: '6 · Rellena los campos', d: '@LastModifiedBy → updated_by, @LastModifiedDate → updated_at. @CreatedBy solo se llena la primera vez (INSERT); en un UPDATE no se toca.',
+    data: 'updatedBy = "admin"\nupdatedAt = 10:05:42.318204\ncreatedBy → sin cambios', who: 'admin', row: 'update' },
+  { ic: '🗄️', n: 'Base de datos', s: 'fila guardada',
+    t: '7 · Se escribe la fila', d: 'Hibernate ejecuta el UPDATE con todo junto. Si no hubiera usuario, updated_by sería null y la base rechazaría el guardado (NOT NULL).',
+    data: "UPDATE orders SET status='CONFIRMED',\n  updated_by='admin', updated_at='…' WHERE id=…", who: 'admin', row: 'update' }
+];
+let cur = -1, timer = null;
+const st = $('#stages');
+stages.forEach((s, i) => {
+  const d = document.createElement('div');
+  d.className = 'stage'; d.id = 'st' + i;
+  d.innerHTML = `<div class="ic">${s.ic}</div><b>${i + 1}. ${s.n}</b><small>${s.s}</small>`;
+  d.onclick = () => { stop(); go(i); };
+  st.appendChild(d);
+});
+function setRow(mode) {
+  const flash = id => { const e = $(id); e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); };
+  if (mode === 'update') {
+    $('#c-status').textContent = 'CONFIRMED'; $('#c-ub').textContent = 'admin'; $('#c-ua').textContent = '10:05:42.318204';
+    flash('#c-status'); flash('#c-ub'); flash('#c-ua');
+  } else {
+    $('#c-status').textContent = 'PENDING'; $('#c-ub').textContent = 'ana'; $('#c-ua').textContent = '10:02:11.482913';
+  }
+}
+function go(i) {
+  cur = Math.max(-1, Math.min(stages.length - 1, i));
+  stages.forEach((_, k) => {
+    const e = $('#st' + k);
+    e.className = 'stage' + (k < cur ? ' done' : k === cur ? ' active' : '');
+  });
+  if (cur < 0) { $('#stepinfo').innerHTML = '<h3>Pulsa “Reproducir”</h3><p>Verás cada paso que ocurre entre la petición y la fila guardada.</p>'; $('#who').textContent = 'Sin ejecutar'; setRow(null); return; }
+  const s = stages[cur];
+  $('#stepinfo').innerHTML = `<h3>${s.t}</h3><p>${s.d}</p><div class="data">${s.data}</div>`;
+  $('#who').textContent = 'Usuario: ' + s.who;
+  setRow(s.row);
+}
+function stop() { clearInterval(timer); timer = null; $('#play').textContent = '▶ Reproducir'; }
+$('#play').onclick = () => {
+  if (timer) return stop();
+  if (cur >= stages.length - 1) go(-1);
+  $('#play').textContent = '⏸ Pausar';
+  go(cur + 1);
+  timer = setInterval(() => { if (cur >= stages.length - 1) return stop(); go(cur + 1); }, 2200);
+};
+$('#next').onclick = () => { stop(); go(cur + 1); };
+$('#prev').onclick = () => { stop(); go(cur - 1); };
+$('#reset').onclick = () => { stop(); go(-1); };
+go(-1);
+
+/* ---------- piezas ---------- */
+const layers = [
+  { t: 'AuditedEntity', f: 'shared.entity', tag: ['blue', 'clase base'],
+    d: 'Superclase marcada con @MappedSuperclass: sus campos pasan a la tabla de cada entity que la herede. Declara las 3 columnas y el listener.',
+    code: '@MappedSuperclass\n@EntityListeners(AuditingEntityListener.class)\npublic abstract class AuditedEntity {\n  @CreatedBy       created_by  (updatable = false)\n  @LastModifiedBy  updated_by\n  @LastModifiedDate updated_at\n}' },
+  { t: '@CreatedBy · @LastModifiedBy · @LastModifiedDate', f: 'org.springframework.data.annotation', tag: ['violet', 'anotaciones'],
+    d: 'Marcan qué campo recibe el usuario que crea, el usuario que modifica y la fecha de la última modificación. Son de Spring Data.',
+    code: '@CreatedBy        → solo al crear (INSERT)\n@LastModifiedBy   → en cada guardado\n@LastModifiedDate → en cada guardado' },
+  { t: 'AuditingEntityListener', f: 'org.springframework.data.jpa.domain.support', tag: ['violet', 'listener JPA'],
+    d: 'Es el “vigilante” que JPA llama justo antes de insertar o actualizar. Es quien rellena los campos anotados.',
+    code: '@EntityListeners(AuditingEntityListener.class)\n// se engancha a @PrePersist y @PreUpdate' },
+  { t: '@EnableJpaAuditing', f: 'shared.repository.jpa.JpaAuditingConfig', tag: ['green', 'interruptor'],
+    d: 'Enciende la auditoría una sola vez para todo el proyecto y registra de dónde sacar el usuario y la hora.',
+    code: '@EnableJpaAuditing(\n  auditorAwareRef = "auditorAware",\n  dateTimeProviderRef = "auditingDateTimeProvider")' },
+  { t: 'SecurityAuditorAware', f: 'shared.security', tag: ['amber', '¿quién?'],
+    d: 'Implementa AuditorAware<String>. Lee el contexto de seguridad y devuelve el nombre del usuario autenticado (o “system”). Vacío si no hay nadie ni anónimo.',
+    code: 'getCurrentAuditor() {\n  Authentication a = SecurityContextHolder…;\n  if (a == null || anónimo) return Optional.empty();\n  return Optional.of(a.getName());\n}' },
+  { t: 'SecurityEvents', f: 'shared.security', tag: ['red', 'log'],
+    d: 'Parte 2. Métodos estáticos que escriben una línea clave=valor con un log normal (SLF4J + Logback) bajo el nombre “security.audit”. No toca la base de datos. Los cambios se escriben tras el commit.',
+    code: 'SecurityEvents.rolesChanged(userId, antes, después);\n// event=ROLES_CHANGED actor=… user=… from=[…] to=[…]' }
+];
+const ly = $('#layers'), li = $('#layerinfo');
+layers.forEach((l, i) => {
+  const d = document.createElement('div');
+  d.className = 'layer';
+  d.innerHTML = `<div><div class="t">${l.t}</div><div class="f">${l.f}</div></div><span class="pill ${l.tag[0]} tag">${l.tag[1]}</span>`;
+  d.onclick = () => showLayer(i);
+  ly.appendChild(d);
+});
+function showLayer(i) {
+  document.querySelectorAll('.layer').forEach((e, k) => e.classList.toggle('on', k === i));
+  const l = layers[i];
+  li.innerHTML = `<h3>${l.t}</h3><p>${l.d}</p><pre>${l.code.replace(/</g, '&lt;')}</pre>`;
+}
+showLayer(0);
+
+/* ---------- eventos ---------- */
+const evs = [
+  ['LOGIN', '<span class="ev">event=LOGIN</span> <span class="kk">user=</span>91af3c20-…'],
+  ['USER_CREATED', '<span class="ev">event=USER_CREATED</span> <span class="kk">actor=</span>6c0e… <span class="kk">user=</span>91af… <span class="kk">username=</span>"ana" <span class="kk">roles=</span>[CUSTOMER]'],
+  ['ROLES_CHANGED', '<span class="ev">event=ROLES_CHANGED</span> <span class="kk">actor=</span>6c0e… <span class="kk">user=</span>91af… <span class="kk">from=</span>[CUSTOMER] <span class="kk">to=</span>[CONSULTANT]'],
+  ['USER_DISABLED', '<span class="ev">event=USER_DISABLED</span> <span class="kk">actor=</span>6c0e… <span class="kk">user=</span>91af…'],
+  ['ACCESS_DENIED', '<span class="ev">event=ACCESS_DENIED</span> <span class="kk">actor=</span>91af… <span class="kk">request=</span>"POST /api/orders/…/confirm" <span class="kk">reason=</span>"Access Denied"'],
+  ['AUTHENTICATION_FAILED', '<span class="ev">event=AUTHENTICATION_FAILED</span> <span class="kk">request=</span>"GET /api/orders" <span class="kk">reason=</span>"token caducado"']
+];
+const eb = $('#evbtns');
+evs.forEach((e, i) => {
+  const b = document.createElement('button');
+  b.textContent = e[0];
+  b.onclick = () => { $('#evline').innerHTML = e[1]; };
+  eb.appendChild(b);
+});
+$('#evline').innerHTML = evs[0][1];
+</script>
+</body>
+</html>

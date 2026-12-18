@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JWT: cómo funciona el login y la validación en este proyecto</title>
+<style>
+  :root {
+    --bg: #f6f4ef; --paper: #ffffff; --ink: #1d2433; --muted: #5d6677; --line: #e2ded4;
+    --blue: #2f6fde; --blue-soft: #e5eefc;
+    --violet: #7a4fd6; --violet-soft: #efe8fc;
+    --amber: #c98512; --amber-soft: #fbf1dc;
+    --green: #1f9d63; --green-soft: #e1f5ea;
+    --red: #d1423a; --red-soft: #fbe5e3;
+    --gray-soft: #eef0f3;
+    --code-bg: #1e2230; --code-ink: #e6e9f2;
+    --radius: 14px;
+    --shadow: 0 1px 2px rgba(20,24,36,.06), 0 6px 20px rgba(20,24,36,.06);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  code, pre, .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+  code { background: var(--gray-soft); padding: 1px 6px; border-radius: 6px; font-size: .9em; }
+
+  nav.top { position: sticky; top: 0; z-index: 50; background: rgba(246,244,239,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  nav.top .inner { max-width: 1180px; margin: 0 auto; padding: 10px 20px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  nav.top b { margin-right: 10px; font-size: 14px; }
+  nav.top a { font-size: 13px; text-decoration: none; color: var(--muted); padding: 4px 10px; border-radius: 999px; }
+  nav.top a:hover { background: var(--paper); color: var(--ink); }
+
+  main { max-width: 1180px; margin: 0 auto; padding: 0 20px 80px; }
+  section { padding: 56px 0 8px; }
+  h1 { font-size: clamp(30px, 4.6vw, 50px); line-height: 1.1; margin: 0 0 14px; letter-spacing: -.02em; }
+  h2 { font-size: clamp(24px, 3vw, 32px); margin: 0 0 6px; letter-spacing: -.01em; }
+  h3 { font-size: 18px; margin: 0 0 8px; }
+  .kicker { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--violet); margin-bottom: 8px; }
+  .lead { font-size: 19px; color: var(--muted); max-width: 780px; margin: 0 0 26px; }
+  .card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px; }
+  .grid { display: grid; gap: 16px; }
+  .g3 { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+  .g2 { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+  .pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; }
+  .pill.blue { background: var(--blue-soft); color: var(--blue); }
+  .pill.violet { background: var(--violet-soft); color: var(--violet); }
+  .pill.amber { background: var(--amber-soft); color: var(--amber); }
+  .pill.green { background: var(--green-soft); color: var(--green); }
+  .pill.red { background: var(--red-soft); color: var(--red); }
+  .pill.gray { background: var(--gray-soft); color: var(--muted); }
+  .callout { border-left: 4px solid var(--amber); background: var(--amber-soft); padding: 14px 18px; border-radius: 0 var(--radius) var(--radius) 0; margin: 18px 0; }
+  .callout.green { border-color: var(--green); background: var(--green-soft); }
+  .callout.blue { border-color: var(--blue); background: var(--blue-soft); }
+
+  /* hero */
+  .hero { padding-top: 48px; }
+  .hero .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin-top: 8px; }
+  .hero .step { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow); }
+  .hero .step .n { width: 28px; height: 28px; border-radius: 50%; background: var(--blue); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 14px; margin-bottom: 8px; }
+  .hero .step:nth-child(2) .n { background: var(--violet); }
+  .hero .step:nth-child(3) .n { background: var(--green); }
+
+  /* token */
+  .token { font-family: ui-monospace, Consolas, monospace; font-size: 15px; word-break: break-all; line-height: 1.9; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow); }
+  .token .seg { cursor: pointer; padding: 2px 3px; border-radius: 6px; transition: background .2s, box-shadow .2s; }
+  .token .seg.h { color: var(--blue); } .token .seg.p { color: var(--violet); } .token .seg.s { color: var(--amber); }
+  .token .seg:hover, .token .seg.on { box-shadow: 0 0 0 2px currentColor; }
+  .token .seg.h.on, .token .seg.h:hover { background: var(--blue-soft); }
+  .token .seg.p.on, .token .seg.p:hover { background: var(--violet-soft); }
+  .token .seg.s.on, .token .seg.s:hover { background: var(--amber-soft); }
+  .token .dot { color: var(--muted); font-weight: 700; }
+  .partbox { min-height: 150px; }
+  .partbox pre { margin: 10px 0 0; background: var(--code-bg); color: var(--code-ink); padding: 14px 16px; border-radius: 10px; overflow-x: auto; font-size: 13.5px; line-height: 1.55; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  tr.claim { cursor: pointer; transition: background .15s; }
+  tr.claim:hover, tr.claim.on { background: var(--violet-soft); }
+
+  /* sequence */
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
+  button { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); padding: 7px 14px; border-radius: 10px; cursor: pointer; box-shadow: var(--shadow); }
+  button:hover { border-color: var(--blue); }
+  button.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+  button:disabled { opacity: .45; cursor: default; }
+  .seqwrap { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 10px; overflow-x: auto; }
+  svg.seq { width: 100%; min-width: 760px; height: auto; display: block; }
+  svg.seq .lane-line { stroke: var(--line); stroke-width: 2; stroke-dasharray: 5 6; }
+  svg.seq .lane-box { fill: var(--gray-soft); stroke: var(--line); }
+  svg.seq .lane-name { font: 700 15px system-ui, sans-serif; fill: var(--ink); text-anchor: middle; }
+  svg.seq .lane-sub { font: 12px system-ui, sans-serif; fill: var(--muted); text-anchor: middle; }
+  svg.seq .phase-band { fill: var(--blue-soft); opacity: .55; }
+  svg.seq .phase-band.two { fill: var(--green-soft); }
+  svg.seq .phase-label { font: 700 12px system-ui, sans-serif; letter-spacing: .08em; fill: var(--muted); }
+  svg.seq g.step { opacity: .13; transition: opacity .45s; }
+  svg.seq g.step.shown { opacity: 1; }
+  svg.seq g.step .arrow { transition: stroke-dashoffset .7s ease; fill: none; stroke-width: 2.4; }
+  svg.seq g.step .head { opacity: 0; transition: opacity .2s .6s; }
+  svg.seq g.step.shown .head { opacity: 1; }
+  svg.seq g.step .lbl { font: 600 13px system-ui, sans-serif; fill: var(--ink); }
+  svg.seq g.step .num circle { fill: var(--ink); }
+  svg.seq g.step .num text { font: 700 11px system-ui, sans-serif; fill: #fff; text-anchor: middle; }
+  svg.seq g.step.current .lbl { fill: var(--blue); }
+  svg.seq g.step.current .num circle { fill: var(--blue); }
+  .stepinfo { margin-top: 14px; display: grid; grid-template-columns: 1fr; gap: 12px; }
+  .stepinfo .card { border-left: 5px solid var(--blue); }
+  .stepinfo h3 { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .stepinfo .data { margin-top: 10px; background: var(--code-bg); color: var(--code-ink); border-radius: 10px; padding: 10px 14px; font-size: 13px; white-space: pre-wrap; }
+
+  /* code chain */
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .tabs button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .codegrid { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 860px) { .codegrid { grid-template-columns: 1fr; } }
+  .chain { display: flex; flex-direction: column; gap: 0; }
+  .node { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; cursor: pointer; transition: transform .15s, box-shadow .15s, border-color .15s; box-shadow: var(--shadow); }
+  .node:hover { transform: translateX(3px); border-color: var(--blue); }
+  .node.on { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft), var(--shadow); }
+  .node .t { font-weight: 700; font-size: 14.5px; }
+  .node .f { font-size: 12px; color: var(--muted); }
+  .node .tag { float: right; }
+  .link { text-align: center; color: var(--muted); font-size: 18px; line-height: 22px; height: 22px; }
+  .link.flow { animation: bob 1.4s ease-in-out infinite; }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
+  .detail { position: sticky; top: 64px; }
+  .detail .path { font-size: 12.5px; color: var(--muted); margin-bottom: 8px; word-break: break-all; }
+  .detail ul { padding-left: 20px; margin: 8px 0; }
+  .detail pre { margin: 10px 0 0; background: var(--code-bg); color: var(--code-ink); padding: 14px 16px; border-radius: 10px; overflow-x: auto; font-size: 13px; line-height: 1.55; }
+
+  /* simulator */
+  .sim { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 860px) { .sim { grid-template-columns: 1fr; } }
+  .scen { display: flex; flex-direction: column; gap: 8px; }
+  .scen label { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); cursor: pointer; font-size: 14px; }
+  .scen label:has(input:checked) { border-color: var(--blue); background: var(--blue-soft); }
+  .stages { display: flex; flex-direction: column; gap: 8px; }
+  .stage { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--paper); transition: all .3s; }
+  .stage .ic { width: 28px; height: 28px; border-radius: 50%; background: var(--gray-soft); display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; transition: all .3s; }
+  .stage .txt { flex: 1; font-size: 14.5px; }
+  .stage .txt small { display: block; color: var(--muted); font-size: 12.5px; }
+  .stage.active { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); }
+  .stage.ok { border-color: var(--green); background: var(--green-soft); }
+  .stage.ok .ic { background: var(--green); color: #fff; }
+  .stage.fail { border-color: var(--red); background: var(--red-soft); }
+  .stage.fail .ic { background: var(--red); color: #fff; }
+  .stage.skip { opacity: .4; }
+  .result { margin-top: 12px; padding: 16px 18px; border-radius: var(--radius); font-weight: 600; display: none; }
+  .result.show { display: block; }
+  .result.ok { background: var(--green-soft); border: 1px solid var(--green); }
+  .result.bad { background: var(--red-soft); border: 1px solid var(--red); }
+  .result small { display: block; font-weight: 400; color: var(--muted); margin-top: 4px; }
+  /* bcrypt */
+  .hashline { font-family: ui-monospace, Consolas, monospace; font-size: 14px; word-break: break-all; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; line-height: 1.8; }
+  .hashline .v { color: var(--muted); } .hashline .c { color: var(--blue); } .hashline .sa { color: var(--amber); font-weight: 700; } .hashline .r { color: var(--violet); }
+  .hashline.ok { border-color: var(--green); background: var(--green-soft); }
+  .hashline.bad { border-color: var(--red); background: var(--red-soft); }
+  .bcsteps { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 8px; }
+  .bcsteps li { display: flex; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); opacity: .25; transition: opacity .4s, border-color .4s; font-size: 14.5px; }
+  .bcsteps li.on { opacity: 1; border-color: var(--blue); }
+  .bcsteps li .n { width: 24px; height: 24px; border-radius: 50%; background: var(--blue); color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 700; flex: none; }
+  .bcin { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+  .bcin input { font: inherit; padding: 7px 12px; border: 1px solid var(--line); border-radius: 10px; min-width: 200px; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12.5px; margin: 8px 0 12px; }
+  footer { max-width: 1180px; margin: 0 auto; padding: 24px 20px 60px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+
+<nav class="top"><div class="inner">
+  <b>JWT en este proyecto</b>
+  <a href="#idea">La idea</a>
+  <a href="#partes">Las 3 partes</a>
+  <a href="#proceso">El proceso</a>
+  <a href="#bcrypt">BCrypt</a>
+  <a href="#codigo">El código</a>
+  <a href="#simulador">Simulador</a>
+</div></nav>
+
+<main>
+
+<!-- ============ IDEA ============ -->
+<section id="idea" class="hero">
+  <div class="kicker">Seguridad · ADR 0010</div>
+  <h1>Un token en lugar de usuario y contraseña en cada petición</h1>
+  <p class="lead">La contraseña viaja <b>una sola vez</b>, en el login. Si es correcta, el servidor entrega un JWT firmado. Desde ahí, el cliente solo muestra ese token y el servidor comprueba su firma, sin volver a mirar ni la contraseña ni su hash.</p>
+  <div class="hero steps">
+    <div class="step"><div class="n">1</div><b>Login (una vez)</b><br><span style="color:var(--muted)">Se envían usuario y contraseña. Se validan contra la base (hash BCrypt). Si coinciden, se firma un token.</span></div>
+    <div class="step"><div class="n">2</div><b>El cliente guarda el token</b><br><span style="color:var(--muted)">Dentro lleva el usuario (<code>sub</code>) y su rol, además de emisor y caducidad. Está firmado, no cifrado.</span></div>
+    <div class="step"><div class="n">3</div><b>Cada petición</b><br><span style="color:var(--muted)">Llega con <code>Authorization: Bearer …</code>. El servidor verifica la firma y la caducidad, y ya no pide la contraseña.</span></div>
+  </div>
+  <div class="callout">
+    <b>Un matiz de este proyecto.</b> La firma se valida solo con la clave secreta, sin consultar la base. Pero en cada petición se hace <u>una consulta por <code>sub</code></u> para leer los roles actuales y comprobar que el usuario sigue habilitado. Esa consulta nunca incluye la contraseña. A cambio, deshabilitar a alguien o cambiarle el rol vale desde la siguiente petición, no cuando caduque el token.
+  </div>
+</section>
+
+<!-- ============ PARTES ============ -->
+<section id="partes">
+  <div class="kicker">Anatomía</div>
+  <h2>Las tres partes de un JWT</h2>
+  <p class="lead">Son tres bloques en Base64URL separados por puntos: <code>header.payload.signature</code>. Pulsa cada parte para ver qué contiene.</p>
+
+  <div class="token" id="token"></div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card partbox" id="partbox"></div>
+    <div class="card">
+      <h3>¿Está cifrado?</h3>
+      <p style="margin:0 0 8px">No. El header y el payload solo están codificados en Base64URL, y cualquiera con el token los puede leer (por ejemplo pegándolo en jwt.io).</p>
+      <p style="margin:0">La firma no oculta nada: garantiza que <b>nadie modificó</b> el contenido. Si alguien cambia un solo carácter del payload, la firma deja de coincidir y el servidor rechaza el token. Por eso nunca va la contraseña ni datos personales.</p>
+    </div>
+  </div>
+
+  <h3 style="margin-top:30px">Qué se guarda en el payload (claims)</h3>
+  <p style="color:var(--muted);margin:0 0 12px">Los escribe <code>AuthService.sign()</code>. Pulsa una fila para resaltarla.</p>
+  <div class="card" style="padding:8px 12px">
+    <table>
+      <thead><tr><th>Claim</th><th>Ejemplo</th><th>Qué es</th><th>¿Lo usa el servidor?</th></tr></thead>
+      <tbody id="claims"></tbody>
+    </table>
+  </div>
+  <div class="callout blue">
+    <b>El payload guarda poco:</b> el usuario (<code>sub</code>) y sus roles, más los datos de control (emisor, emisión, caducidad, id del token). El servidor <u>solo confía</u> en <code>sub</code>, <code>iss</code> y <code>exp</code>. Los <code>roles</code> y el <code>uid</code> son para que el frontend sepa qué mostrar; los roles de verdad se leen de la base en cada petición.
+  </div>
+</section>
+
+<!-- ============ PROCESO ============ -->
+<section id="proceso">
+  <div class="kicker">Proceso</div>
+  <h2>Del login a la petición protegida, paso a paso</h2>
+  <p class="lead">Avanza paso a paso o dale a reproducir. Observa que la contraseña solo aparece en la fase 1.</p>
+
+  <div class="controls">
+    <button id="prev">◀ Anterior</button>
+    <button id="next" class="primary">Siguiente ▶</button>
+    <button id="play">▶ Reproducir</button>
+    <button id="reset">↺ Reiniciar</button>
+    <span class="pill gray" id="stepcount">paso 0 / 12</span>
+  </div>
+  <div class="seqwrap"><svg class="seq" id="seq" viewBox="0 0 900 820" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  <div class="stepinfo">
+    <div class="card" id="stepcard">
+      <h3>Pulsa «Siguiente» para empezar</h3>
+      <p style="margin:0;color:var(--muted)">Cada paso muestra quién habla con quién y qué viaja.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ BCRYPT ============ -->
+<section id="bcrypt">
+  <div class="kicker">Paso 4 del login, en detalle</div>
+  <h2>Cómo se compara la contraseña con BCrypt</h2>
+  <p class="lead">No se desencripta nada. Se vuelve a calcular el hash de la contraseña recibida usando la <b>misma sal</b> que está guardada, y se comparan los dos resultados.</p>
+
+  <div class="callout blue">
+    <b>Aleatoria:</b> la sal, solo al <u>guardar</u> la contraseña. &nbsp; <b>Determinista:</b> el cálculo, una vez fijada la sal (misma contraseña + misma sal + mismo costo = mismo hash).
+  </div>
+
+  <div class="legend">
+    <span class="hashline" style="padding:2px 8px"><span class="v">$2a$</span> versión</span>
+    <span class="hashline" style="padding:2px 8px"><span class="c">10$</span> costo</span>
+    <span class="hashline" style="padding:2px 8px"><span class="sa">sal (22)</span></span>
+    <span class="hashline" style="padding:2px 8px"><span class="r">hash (31)</span> resultado</span>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <span class="pill blue">A · Al guardar</span>
+      <h3 style="margin-top:8px">Se sortea una sal nueva</h3>
+      <ol style="padding-left:20px;margin:0 0 10px">
+        <li>Se sortea una sal aleatoria.</li>
+        <li>Se calcula <code>BCrypt(contraseña, sal)</code>.</li>
+        <li>Se guarda todo junto en <code>password_hash</code>: versión, costo, sal y hash.</li>
+      </ol>
+      <div class="bcin"><button id="bcSave">Guardar la contraseña «admin» de otro usuario</button><button id="bcClear">Limpiar</button></div>
+      <div id="bcUsers" style="display:flex;flex-direction:column;gap:8px"></div>
+      <p style="color:var(--muted);font-size:13.5px;margin:10px 0 0">Misma contraseña, hashes distintos: la sal cambia en cada guardado. Por eso no se puede buscar por <code>where password = hash(...)</code>.</p>
+    </div>
+
+    <div class="card">
+      <span class="pill green">B · Al hacer login</span>
+      <h3 style="margin-top:8px">Se reutiliza la sal guardada</h3>
+      <p style="margin:0 0 6px;font-size:14px;color:var(--muted)">Hash guardado del usuario <code>admin</code>:</p>
+      <div class="hashline" id="bcStored"></div>
+      <div class="bcin">
+        <input id="bcPw" value="admin" aria-label="contraseña recibida">
+        <button class="primary" id="bcCheck">Comprobar ▶</button>
+      </div>
+      <ul class="bcsteps" id="bcSteps">
+        <li><span class="n">1</span><div>Leer la <b>sal</b> y el <b>costo</b> del hash guardado.<div id="bcS1" class="mono" style="font-size:12.5px;color:var(--muted)"></div></div></li>
+        <li><span class="n">2</span><div>Calcular <code>BCrypt(contraseña recibida, esa sal)</code>.<div id="bcS2" class="mono" style="font-size:12.5px;color:var(--muted);word-break:break-all"></div></div></li>
+        <li><span class="n">3</span><div>Comparar el resultado con el hash guardado.<div id="bcS3" style="font-weight:700"></div></div></li>
+      </ul>
+      <p style="color:var(--muted);font-size:12.5px;margin:10px 0 0">Demostración: el cálculo de esta página es un hash de juguete que imita el comportamiento. En el proyecto lo hace <code>PasswordEncoder.matches</code>, con BCrypt real.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CÓDIGO ============ -->
+<section id="codigo">
+  <div class="kicker">Código</div>
+  <h2>Qué clase hace qué</h2>
+  <p class="lead">Dos recorridos internos. Pulsa una clase para ver su responsabilidad y la parte del código que importa.</p>
+  <div class="tabs">
+    <button id="tabLogin" class="on">1 · Login (emitir el token)</button>
+    <button id="tabReq">2 · Cada petición (validar el token)</button>
+  </div>
+  <div class="codegrid">
+    <div class="chain" id="chain"></div>
+    <div class="card detail" id="detail"></div>
+  </div>
+</section>
+
+<!-- ============ SIMULADOR ============ -->
+<section id="simulador">
+  <div class="kicker">Pruébalo</div>
+  <h2>Simulador: ¿qué pasa con esta petición?</h2>
+  <p class="lead">Elige un escenario y envía la petición a <code>GET /api/users</code> (solo <code>ADMIN</code>). Verás en qué paso se acepta o se rechaza, y qué pasos necesitan la base de datos.</p>
+  <div class="sim">
+    <div>
+      <div class="scen" id="scen"></div>
+      <div class="controls" style="margin-top:14px"><button class="primary" id="send">Enviar petición ▶</button></div>
+    </div>
+    <div>
+      <div class="stages" id="stages"></div>
+      <div class="result" id="result"></div>
+    </div>
+  </div>
+</section>
+
+</main>
+<footer>
+  Basado en el código de <code>AuthService</code>, <code>AuthConfig</code>, <code>SecurityConfig</code>, <code>JwtUserAuthenticationConverter</code> y <code>UserAccountService</code>. Los valores del token son de ejemplo y la firma de la demo es ilustrativa.
+</footer>
+
+<script>
+/* ---------- utilidades ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const el = (tag, attrs = {}, html = '') => { const e = document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); e.innerHTML = html; return e; };
+const b64url = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/* ---------- 1. anatomía ---------- */
+const header = { alg: 'HS256', typ: 'JWT' };
+const payload = {
+  iss: 'springboot-layered-starter',
+  sub: 'admin',
+  iat: 1797536000,
+  exp: 1797579200,
+  jti: '3f2b8c1e-5d47-4a9e-b6c2-8e1f0a7d9c34',
+  uid: 'a1b2c3d4-e5f6-4789-8abc-def012345678',
+  roles: ['ADMIN']
+};
+const fakeSig = 'kQ3xZ9mP1vT7rLw0aN5uYhB2cD8eFgJ4sXoI6tUq-Vw';
+const parts = {
+  h: { cls: 'h', name: 'Header (cabecera)', color: 'blue', enc: b64url(JSON.stringify(header)), json: header,
+       text: 'Dice cómo está firmado el token: algoritmo HS256 (HMAC con SHA-256) y tipo JWT. Lo arma <code>AuthService.sign()</code> con <code>JwsHeader</code>. Al validar se acepta solo HS256.' },
+  p: { cls: 'p', name: 'Payload (los claims)', color: 'violet', enc: b64url(JSON.stringify(payload)), json: payload,
+       text: 'Los datos que viajan: quién es el usuario, sus roles, quién emitió el token y cuándo caduca. Es lo único que lee la aplicación.' },
+  s: { cls: 's', name: 'Signature (firma)', color: 'amber', enc: fakeSig, json: null,
+       text: 'HMAC-SHA256 de <code>header.payload</code> con la clave secreta <code>app.security.jwt.secret</code>. Solo quien tiene la clave puede generarla, y es lo que permite al servidor detectar manipulaciones sin consultar nada.' }
+};
+function renderToken(active) {
+  const t = $('#token'); t.innerHTML = '';
+  ['h', 'p', 's'].forEach((k, i) => {
+    const s = el('span', { class: 'seg ' + parts[k].cls + (active === k ? ' on' : ''), 'data-k': k }, parts[k].enc);
+    s.onclick = () => showPart(k);
+    t.appendChild(s);
+    if (i < 2) t.appendChild(el('span', { class: 'dot' }, '.'));
+  });
+}
+function showPart(k) {
+  renderToken(k);
+  const p = parts[k];
+  const pre = p.json ? `<pre>${esc(JSON.stringify(p.json, null, 2))}</pre>`
+    : `<pre>HMAC_SHA256(\n  base64url(header) + "." + base64url(payload),\n  app.security.jwt.secret\n)</pre>`;
+  $('#partbox').innerHTML = `<span class="pill ${p.color}">${p.name}</span><p style="margin:10px 0 0">${p.text}</p>${pre}`;
+  document.querySelectorAll('tr.claim').forEach(r => r.classList.remove('on'));
+}
+const claimRows = [
+  ['iss', '"springboot-layered-starter"', 'El emisor. Viene de <code>app.security.jwt.issuer</code>.', 'Sí: se exige al validar', 'green'],
+  ['sub', '"admin"', 'El nombre de usuario. Con él se busca al usuario en cada petición.', 'Sí: busca al usuario', 'green'],
+  ['iat', '1797536000', 'Cuándo se emitió (segundos desde 1970).', 'Informativo', 'gray'],
+  ['exp', '1797579200', 'Cuándo caduca: <code>iat</code> + <code>ttl</code> (12 h por defecto).', 'Sí: se rechaza si venció', 'green'],
+  ['jti', '"3f2b8c1e-…"', 'Un id único por token, para rastrearlo.', 'Informativo', 'gray'],
+  ['uid', '"a1b2c3d4-…"', 'El id del usuario.', 'No: solo para el frontend', 'amber'],
+  ['roles', '["ADMIN"]', 'Los roles al emitir el token.', 'No: manda la base de datos', 'amber']
+];
+const tb = $('#claims');
+claimRows.forEach(r => {
+  const tr = el('tr', { class: 'claim' }, `<td><code>${r[0]}</code></td><td class="mono" style="font-size:12.5px">${esc(r[1])}</td><td>${r[2]}</td><td><span class="pill ${r[4]}">${r[3]}</span></td>`);
+  tr.onclick = () => {
+    showPart('p');
+    document.querySelectorAll('tr.claim').forEach(x => x.classList.remove('on'));
+    tr.classList.add('on');
+  };
+  tb.appendChild(tr);
+});
+showPart('p');
+
+/* ---------- 2. diagrama de secuencia ---------- */
+const NS = 'http://www.w3.org/2000/svg';
+const lanes = { c: 110, a: 450, d: 790 };
+const steps = [
+  { ph: 1, from: 'c', to: 'a', kind: 'req', label: 'POST /api/auth/login',
+    title: 'El cliente envía usuario y contraseña', badge: 'Única vez',
+    text: 'Es la <b>única</b> petición en la que viaja la contraseña. La ruta es pública (<code>permitAll</code> en SecurityConfig): el que llega todavía no tiene token.',
+    data: '{ "username": "admin", "password": "admin" }' },
+  { ph: 1, from: 'a', to: 'd', kind: 'db', label: 'busca usuario por username',
+    title: 'La API pide el usuario a la base de datos', badge: 'Base de datos',
+    text: '<code>AuthenticationManager</code> llama a <code>UserAccountService.loadUserByUsername</code>, que lee el usuario y el hash de su contraseña.',
+    data: 'select … from users where username = "admin"' },
+  { ph: 1, from: 'd', to: 'a', kind: 'res', label: 'usuario + hash BCrypt + roles',
+    title: 'La base devuelve el usuario con el hash', badge: 'Base de datos',
+    text: 'La contraseña nunca se guarda en claro: la base solo tiene el hash BCrypt.',
+    data: '{ username: "admin", passwordHash: "{bcrypt}$2a$10$…", roles: [ADMIN], enabled: true }' },
+  { ph: 1, from: 'a', to: 'a', kind: 'self', label: 'compara contraseña con el hash',
+    title: 'La API valida la contraseña', badge: 'BCrypt',
+    text: '<code>DaoAuthenticationProvider</code> compara lo recibido contra el hash. Si no coincide, o el usuario no existe o está deshabilitado, responde <b>401</b> con el mismo mensaje en todos los casos.',
+    data: 'BCrypt.matches("admin", hash) → true' },
+  { ph: 1, from: 'a', to: 'a', kind: 'self', label: 'arma el payload y firma',
+    title: 'La API crea y firma el token', badge: 'JWT',
+    text: '<code>AuthService.sign()</code> guarda en el payload solo el usuario (<code>sub</code>) y los roles, más <code>uid</code>, <code>iss</code>, <code>iat</code>, <code>exp</code> y <code>jti</code>. Después firma con HS256 y la clave secreta. Ya no hace falta la contraseña.',
+    data: '{ sub:"admin", roles:["ADMIN"], uid, iss, iat, exp, jti }  → firma HS256' },
+  { ph: 1, from: 'a', to: 'c', kind: 'res', label: '200 { accessToken, expiresIn }',
+    title: 'El cliente recibe el token', badge: 'Token',
+    text: 'El token va en el cuerpo de la respuesta con su duración en segundos. El cliente lo guarda y lo envía en cada petición. Aquí termina la parte en la que se usa la contraseña.',
+    data: '{ "accessToken": "eyJhbGciOi…", "tokenType": "Bearer", "expiresIn": 43200 }' },
+  { ph: 2, from: 'c', to: 'a', kind: 'req', label: 'GET /api/users + Bearer token',
+    title: 'El cliente pide un recurso con el token', badge: 'Cada petición',
+    text: 'Solo viaja el token, en la cabecera <code>Authorization</code>. No hay usuario ni contraseña.',
+    data: 'GET /api/users\nAuthorization: Bearer eyJhbGciOi…' },
+  { ph: 2, from: 'a', to: 'a', kind: 'self', label: 'valida firma, exp, iss, sub',
+    title: 'La API valida el token, sin base de datos', badge: 'Solo CPU',
+    text: 'El <code>JwtDecoder</code> recalcula la firma con la clave secreta y comprueba que no haya caducado, que el emisor sea esta aplicación y que traiga <code>sub</code>. Si algo falla, <b>401</b>. No se toca la base ni se mira la contraseña.',
+    data: 'HMAC(header.payload, secret) == signature ✔\nexp > ahora ✔   iss == "springboot-layered-starter" ✔' },
+  { ph: 2, from: 'a', to: 'd', kind: 'db', label: 'busca usuario por sub',
+    title: 'Se leen los roles actuales del usuario', badge: 'Base de datos',
+    text: 'Aquí es donde este proyecto se aparta de un JWT «puro»: <code>JwtUserAuthenticationConverter</code> busca al usuario por su <code>sub</code> para saber si sigue existiendo, si está habilitado y qué roles tiene <u>ahora</u>. Es una consulta por clave única, sin contraseña.',
+    data: 'select … from users where username = "admin"   (sin hash, sin contraseña)' },
+  { ph: 2, from: 'd', to: 'a', kind: 'res', label: 'usuario + roles + enabled',
+    title: 'La base devuelve usuario y roles', badge: 'Base de datos',
+    text: 'Los roles que mandan son estos, no los del token. Un cambio de rol o deshabilitar al usuario vale desde esta misma petición.',
+    data: '{ username: "admin", roles: [ADMIN], enabled: true }' },
+  { ph: 2, from: 'a', to: 'a', kind: 'self', label: '@PreAuthorize comprueba el rol',
+    title: 'Se comprueba el permiso del endpoint', badge: 'Autorización',
+    text: 'Con los roles de la base se evalúa el <code>@PreAuthorize</code> del método del controller. Si el rol no alcanza, <b>403</b>. Después el servicio puede preguntar a <code>CurrentUser</code> quién es.',
+    data: '@PreAuthorize("hasRole(\'ADMIN\')") → permitido' },
+  { ph: 2, from: 'a', to: 'c', kind: 'res', label: '200 + datos',
+    title: 'La respuesta vuelve al cliente', badge: 'OK',
+    text: 'Mientras el token no caduque, el cliente repite este ciclo. Al caducar, 401 y hay que hacer login otra vez.',
+    data: '200 OK\n[ { "username": "admin", … } ]' }
+];
+const colors = { req: '#2f6fde', res: '#5d6677', self: '#7a4fd6', db: '#c98512' };
+const svg = $('#seq');
+let cur = 0, timer = null;
+const rowH = 52, top0 = 100;
+function yOf(i) { return top0 + i * rowH + (steps[i].ph === 2 ? 70 : 0) + 44; }
+function mk(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); (parent || svg).appendChild(e); return e; }
+function buildSeq() {
+  const lastY = yOf(steps.length - 1) + 40;
+  svg.setAttribute('viewBox', `0 0 900 ${lastY + 20}`);
+  const y1a = top0 - 10, y1b = yOf(5) + 30, y2a = yOf(6) - 52, y2b = lastY;
+  mk('rect', { x: 8, y: y1a, width: 884, height: y1b - y1a, rx: 12, class: 'phase-band' });
+  mk('rect', { x: 8, y: y2a, width: 884, height: y2b - y2a, rx: 12, class: 'phase-band two' });
+  mk('text', { x: 20, y: y1a + 18, class: 'phase-label' }).textContent = 'FASE 1 · LOGIN (UNA VEZ): SE USA LA CONTRASEÑA';
+  mk('text', { x: 20, y: y2a + 18, class: 'phase-label' }).textContent = 'FASE 2 · CADA PETICIÓN: SOLO VIAJA EL TOKEN';
+  const names = { c: ['Cliente', 'navegador / frontend'], a: ['API Spring Boot', 'Spring Security'], d: ['Base de datos', 'PostgreSQL'] };
+  for (const k in lanes) {
+    const x = lanes[k];
+    mk('line', { x1: x, y1: 52, x2: x, y2: lastY + 10, class: 'lane-line' });
+    mk('rect', { x: x - 80, y: 8, width: 160, height: 46, rx: 10, class: 'lane-box' });
+    mk('text', { x, y: 29, class: 'lane-name' }).textContent = names[k][0];
+    mk('text', { x, y: 45, class: 'lane-sub' }).textContent = names[k][1];
+  }
+  steps.forEach((s, i) => {
+    const g = mk('g', { class: 'step', id: 'st' + i });
+    const y = yOf(i), col = colors[s.kind];
+    let d, tipX, tipY, dir, lx, ly, anchor = 'middle';
+    if (s.from === s.to) {
+      const x = lanes[s.from];
+      d = `M ${x} ${y - 14} H ${x + 62} V ${y + 14} H ${x + 4}`;
+      tipX = x; tipY = y + 14; dir = -1; lx = x + 74; ly = y + 5; anchor = 'start';
+    } else {
+      const x1 = lanes[s.from], x2 = lanes[s.to];
+      dir = x2 > x1 ? 1 : -1;
+      d = `M ${x1} ${y} H ${x2 - dir * 2}`;
+      tipX = x2; tipY = y; lx = (x1 + x2) / 2; ly = y - 9;
+    }
+    const arrow = mk('path', { d, class: 'arrow', stroke: col }, g);
+    const len = arrow.getTotalLength();
+    arrow.style.strokeDasharray = len; arrow.style.strokeDashoffset = len; arrow.dataset.len = len;
+    mk('path', { d: `M ${tipX} ${tipY} L ${tipX - 9 * dir} ${tipY - 5.5} L ${tipX - 9 * dir} ${tipY + 5.5} Z`, fill: col, class: 'head' }, g);
+    const t = mk('text', { x: lx, y: ly, class: 'lbl', 'text-anchor': anchor }, g); t.textContent = s.label;
+    const nx = s.from === s.to ? lanes[s.from] - 22 : Math.min(lanes[s.from], lanes[s.to]) + 22;
+    const ng = mk('g', { class: 'num' }, g);
+    mk('circle', { cx: nx, cy: y, r: 10 }, ng);
+    mk('text', { x: nx, y: y + 4 }, ng).textContent = i + 1;
+  });
+}
+function paintSeq() {
+  steps.forEach((s, i) => {
+    const g = $('#st' + i), a = g.querySelector('.arrow');
+    const shown = i < cur;
+    g.classList.toggle('shown', shown);
+    g.classList.toggle('current', i === cur - 1);
+    a.style.strokeDashoffset = shown ? 0 : a.dataset.len;
+  });
+  $('#stepcount').textContent = `paso ${cur} / ${steps.length}`;
+  $('#prev').disabled = cur === 0;
+  $('#next').disabled = cur === steps.length;
+  const card = $('#stepcard');
+  if (cur === 0) {
+    card.style.borderLeftColor = '#2f6fde';
+    card.innerHTML = '<h3>Pulsa «Siguiente» para empezar</h3><p style="margin:0;color:var(--muted)">Cada paso muestra quién habla con quién y qué viaja.</p>';
+  } else {
+    const s = steps[cur - 1];
+    card.style.borderLeftColor = colors[s.kind];
+    card.innerHTML = `<h3><span class="pill ${s.ph === 1 ? 'blue' : 'green'}">Fase ${s.ph}</span>${cur}. ${s.title}<span class="pill gray">${s.badge}</span></h3><p style="margin:0">${s.text}</p><div class="data mono">${esc(s.data)}</div>`;
+  }
+}
+function go(n) { cur = Math.max(0, Math.min(steps.length, n)); paintSeq(); }
+function stopPlay() { clearInterval(timer); timer = null; $('#play').textContent = '▶ Reproducir'; }
+$('#next').onclick = () => { stopPlay(); go(cur + 1); };
+$('#prev').onclick = () => { stopPlay(); go(cur - 1); };
+$('#reset').onclick = () => { stopPlay(); go(0); };
+$('#play').onclick = () => {
+  if (timer) { stopPlay(); return; }
+  if (cur >= steps.length) go(0);
+  $('#play').textContent = '⏸ Pausar';
+  go(cur + 1);
+  timer = setInterval(() => { if (cur >= steps.length) { stopPlay(); return; } go(cur + 1); }, 2600);
+};
+buildSeq(); paintSeq();
+
+/* ---------- 2b. BCrypt (demostración con un hash de juguete) ---------- */
+const CH = './ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+function cyrb53(str) {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+}
+function toyHash(pw, salt) {
+  let x = (cyrb53(salt + '|' + pw) % 2147483646) + 1, out = '';
+  for (let i = 0; i < 31; i++) { x = (x * 48271) % 2147483647; out += CH[x % 64]; }
+  return out;
+}
+const randSalt = () => Array.from({ length: 22 }, () => CH[Math.floor(Math.random() * 64)]).join('');
+const hashHtml = (salt, h) => `<span class="v">$2a$</span><span class="c">10$</span><span class="sa">${salt}</span><span class="r">${h}</span>`;
+const STORED_SALT = 'N9qo8uLOickgx2ZMRZoMye';
+const STORED_HASH = toyHash('admin', STORED_SALT);
+$('#bcStored').innerHTML = hashHtml(STORED_SALT, STORED_HASH);
+let bcN = 0;
+function addUser() {
+  bcN++;
+  const salt = randSalt();
+  $('#bcUsers').appendChild(el('div', { class: 'hashline' }, `<b style="font-family:system-ui">usuario ${bcN}</b> · contraseña «admin»<br>${hashHtml(salt, toyHash('admin', salt))}`));
+}
+$('#bcSave').onclick = addUser;
+$('#bcClear').onclick = () => { $('#bcUsers').innerHTML = ''; bcN = 0; };
+addUser(); addUser();
+let bcTimer = [];
+$('#bcCheck').onclick = () => {
+  bcTimer.forEach(clearTimeout); bcTimer = [];
+  const lis = document.querySelectorAll('#bcSteps li');
+  lis.forEach(l => l.classList.remove('on'));
+  ['#bcS1', '#bcS2', '#bcS3'].forEach(s => $(s).innerHTML = '');
+  $('#bcStored').className = 'hashline';
+  const pw = $('#bcPw').value;
+  const calc = toyHash(pw, STORED_SALT), same = calc === STORED_HASH;
+  bcTimer.push(setTimeout(() => { lis[0].classList.add('on'); $('#bcS1').textContent = `sal = ${STORED_SALT} · costo = 10`; }, 100));
+  bcTimer.push(setTimeout(() => { lis[1].classList.add('on'); $('#bcS2').innerHTML = hashHtml(STORED_SALT, calc); }, 900));
+  bcTimer.push(setTimeout(() => {
+    lis[2].classList.add('on');
+    $('#bcS3').innerHTML = same ? '<span style="color:var(--green)">✔ Iguales: la contraseña es correcta</span>' : '<span style="color:var(--red)">✘ Distintos: contraseña incorrecta (401)</span>';
+    $('#bcStored').classList.add(same ? 'ok' : 'bad');
+  }, 1700));
+};
+
+/* ---------- 3. recorrido por el código ---------- */
+const flows = {
+  login: [
+    { t: 'AuthController', f: 'users/controller', tag: ['blue', 'HTTP'],
+      path: 'users/controller/AuthController.java',
+      why: ['Recibe <code>POST /api/auth/login</code> con un <code>LoginRequest</code> validado (<code>@Valid</code>).', 'No tiene lógica: llama a <code>AuthService.login</code> y devuelve el <code>TokenResponse</code>.', 'Lleva <code>@PreAuthorize("permitAll()")</code> porque quien inicia sesión aún no está autenticado.'],
+      code: '@PostMapping("/login")\n@PreAuthorize("permitAll()")\npublic TokenResponse login(@Valid @RequestBody LoginRequest request) {\n    return authService.login(request);\n}' },
+    { t: 'SecurityConfig · rutas', f: 'shared/config', tag: ['violet', 'Config'],
+      path: 'shared/config/SecurityConfig.java',
+      why: ['Deja pasar sin token solo esta ruta del API. Todo lo demás de <code>/api/**</code> pide token válido.', 'Sin sesión (<code>STATELESS</code>) y sin CSRF: cada petición trae su token en la cabecera.'],
+      code: '.requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()\n...\n.requestMatchers("/api/**").authenticated()\n.anyRequest().denyAll()' },
+    { t: 'AuthService.login', f: 'users/service', tag: ['green', 'Orquesta'],
+      path: 'users/service/AuthService.java',
+      why: ['Orquesta el login: autentica, busca al usuario, firma el token, registra el evento de auditoría y devuelve la respuesta.', 'Lanza <code>AuthenticationException</code> si algo falla; <code>GlobalExceptionHandler</code> lo convierte en 401.', 'No limita los intentos fallidos: eso lo hace el balanceador o el API gateway.'],
+      code: 'Authentication authenticated = authenticationManager.authenticate(\n    UsernamePasswordAuthenticationToken.unauthenticated(\n        request.username(), request.password()));\nUser user = userRepository.findByUsername(authenticated.getName()).orElseThrow();\nString token = sign(user);\nSecurityEvents.loggedIn(user.id().value());\nreturn new TokenResponse(token, "Bearer", jwt.ttl().toSeconds());' },
+    { t: 'AuthConfig · AuthenticationManager', f: 'users/config', tag: ['violet', 'Config'],
+      path: 'users/config/AuthConfig.java',
+      why: ['Arma el <code>AuthenticationManager</code> con <code>DaoAuthenticationProvider</code> y el <code>PasswordEncoder</code> (BCrypt).', 'El estado de la cuenta (deshabilitada) se revisa <u>después</u> de la contraseña, así solo quien la conoce sabe que la cuenta existe.'],
+      code: 'DaoAuthenticationProvider provider = new DaoAuthenticationProvider(users);\nprovider.setPasswordEncoder(passwordEncoder);\nprovider.setPreAuthenticationChecks(user -> {});\nprovider.setPostAuthenticationChecks(new AccountStatusUserDetailsChecker());\nreturn new ProviderManager(provider);' },
+    { t: 'UserAccountService.loadUserByUsername', f: 'users/service', tag: ['amber', 'Base de datos'],
+      path: 'users/service/UserAccountService.java',
+      why: ['Es el <code>UserDetailsService</code>: lee el usuario y su hash BCrypt de la base a través de <code>UserRepository</code>.', 'Si no existe lanza <code>UsernameNotFoundException</code>, y el resultado es el mismo 401 que con una contraseña mala.'],
+      code: 'User user = userRepository.findByUsername(username)\n    .orElseThrow(() -> new UsernameNotFoundException("…"));\nreturn org.springframework.security.core.userdetails.User\n    .withUsername(user.username())\n    .password(user.passwordHash())\n    .disabled(!user.isEnabled())\n    .roles(…)\n    .build();' },
+    { t: 'AuthService.sign', f: 'users/service', tag: ['green', 'Firma'],
+      path: 'users/service/AuthService.java',
+      why: ['Construye el payload (<code>JwtClaimsSet</code>) y la cabecera HS256.', 'Los claims estándar se escriben con métodos propios (<code>issuer</code>, <code>subject</code>…) y <code>uid</code> y <code>roles</code> con <code>.claim(...)</code>.', 'Nunca incluye la contraseña ni datos personales.'],
+      code: 'JwtClaimsSet claims = JwtClaimsSet.builder()\n    .issuer(jwt.issuer())\n    .subject(user.username())\n    .issuedAt(now)\n    .expiresAt(now.plus(jwt.ttl()))\n    .id(UUID.randomUUID().toString())\n    .claim("uid", user.id().value().toString())\n    .claim("roles", user.roles().stream().map(Role::name).sorted().toList())\n    .build();\nJwsHeader header = JwsHeader.with(MacAlgorithm.HS256).type("JWT").build();' },
+    { t: 'AuthConfig · JwtEncoder', f: 'users/config', tag: ['violet', 'Config'],
+      path: 'users/config/AuthConfig.java',
+      why: ['Es quien firma de verdad: un <code>NimbusJwtEncoder</code> con la clave secreta.', 'Es la <b>misma clave</b> que usa <code>SecurityConfig.jwtDecoder</code> para validar.'],
+      code: '@Bean\npublic JwtEncoder jwtEncoder(SecurityProperties properties) {\n    return new NimbusJwtEncoder(\n        new ImmutableSecret<>(properties.jwt().signingKey()));\n}' },
+    { t: 'SecurityProperties.Jwt', f: 'shared/config', tag: ['gray', 'Datos'],
+      path: 'shared/config/SecurityProperties.java',
+      why: ['Guarda <code>secret</code>, <code>issuer</code> y <code>ttl</code> (<code>app.security.jwt.*</code>).', 'El <code>secret</code> llega por <code>APP_SECURITY_JWT_SECRET</code>, con 32 caracteres o más. Si falta, la app no arranca.', 'El <code>toString()</code> lo oculta para que no acabe en un log.'],
+      code: 'public record Jwt(\n    @NotBlank @Size(min = 32) String secret,\n    @NotBlank String issuer,\n    @DefaultValue("12h") @DurationMin(minutes = 1) @DurationMax(hours = 24) Duration ttl) {\n    public SecretKey signingKey() {\n        return new SecretKeySpec(secret.getBytes(UTF_8), "HmacSHA256");\n    }\n}' }
+  ],
+  req: [
+    { t: 'Cabecera Authorization', f: 'BearerTokenAuthenticationFilter (Spring)', tag: ['gray', 'Spring'],
+      path: 'spring-security-oauth2-resource-server',
+      why: ['Un filtro de Spring lee <code>Authorization: Bearer …</code> y extrae el token.', 'Sin cabecera, o con un formato inválido, responde 401 antes de llegar a ningún código del proyecto.'],
+      code: 'Authorization: Bearer eyJhbGciOiJIUzI1NiIs…' },
+    { t: 'SecurityConfig · filterChain', f: 'shared/config', tag: ['violet', 'Config'],
+      path: 'shared/config/SecurityConfig.java',
+      why: ['Activa el <code>oauth2ResourceServer</code> con JWT y le conecta nuestro conversor de usuario.', 'Define el 401 y el 403 con el formato de <code>GlobalExceptionHandler</code> (ProblemDetail).'],
+      code: '.oauth2ResourceServer(oauth2 -> oauth2.jwt(\n        jwt -> jwt.jwtAuthenticationConverter(\n            new JwtUserAuthenticationConverter(accounts)))\n    .authenticationEntryPoint(unauthorized(exceptionResolver))\n    .accessDeniedHandler(…))' },
+    { t: 'SecurityConfig · jwtDecoder', f: 'shared/config', tag: ['green', 'Valida'],
+      path: 'shared/config/SecurityConfig.java',
+      why: ['Valida el token <b>sin base de datos</b>: firma HS256 con la clave, caducidad, emisor, tipo <code>JWT</code> y que <code>sub</code> no esté vacío.', 'Cualquier fallo es un 401.'],
+      code: 'NimbusJwtDecoder decoder = NimbusJwtDecoder\n    .withSecretKey(properties.jwt().signingKey())\n    .macAlgorithm(MacAlgorithm.HS256).build();\ndecoder.setJwtValidator(JwtValidators.createDefaultWithValidators(List.of(\n    jwtType,\n    new JwtIssuerValidator(properties.jwt().issuer()),\n    new JwtClaimValidator<String>(SUB, sub -> sub != null && !sub.isBlank()))));' },
+    { t: 'JwtUserAuthenticationConverter', f: 'shared/security', tag: ['amber', 'Base de datos'],
+      path: 'shared/security/JwtUserAuthenticationConverter.java',
+      why: ['Convierte el token ya validado en el usuario de la petición.', 'Busca al usuario por <code>sub</code>. Si no existe: 401. Si está deshabilitado: 401.', 'Los roles salen de la base, no del token. Cuesta una consulta por petición (clave única); si algún día pesa, se pone una caché corta delante.'],
+      code: 'UserAccount account = RunAs.system(() -> accounts.findByUsername(jwt.getSubject()))\n    .orElseThrow(() -> new InvalidBearerTokenException("El usuario del token no existe"));\nif (!account.enabled()) {\n    throw new DisabledException("El usuario está deshabilitado");\n}\nreturn new UserAuthentication(account.toAuthenticatedUser());' },
+    { t: 'UserAccountService.findByUsername', f: 'users/service', tag: ['amber', 'Base de datos'],
+      path: 'users/service/UserAccountService.java',
+      why: ['Implementa el puerto <code>UserAccountProvider</code> de <code>shared.security</code>, así <code>shared</code> no depende de <code>users</code>.', 'Devuelve un <code>UserAccount</code> (id, usuario, roles, habilitado), sin el hash de la contraseña.'],
+      code: 'return userRepository.findByUsername(username)\n    .map(user -> new UserAccount(\n        user.id().value(), user.username(), user.roles(), user.isEnabled()));' },
+    { t: 'UserAuthentication · SecurityContext', f: 'shared/security', tag: ['blue', 'Contexto'],
+      path: 'shared/security/UserAuthentication.java',
+      why: ['Guarda el usuario autenticado (con los roles de la base) en el contexto de seguridad de esta petición.', 'Los servicios no lo leen directamente: piden el usuario a <code>CurrentUser</code>. Solo <code>shared.security</code> toca el <code>SecurityContextHolder</code>.'],
+      code: 'return new UserAuthentication(account.toAuthenticatedUser());\n// más tarde, en un service:\nUUID id = currentUser.get().id();' },
+    { t: '@PreAuthorize del controller', f: 'controller', tag: ['green', 'Autoriza'],
+      path: '<funcionalidad>/controller/*Controller.java',
+      why: ['Cada método público declara qué roles pueden pasar. ArchUnit hace fallar el build si falta.', 'Si el usuario no tiene el rol: 403. Lo ajeno a su recurso responde 404 desde el service.'],
+      code: '@GetMapping\n@PreAuthorize("hasRole(\'ADMIN\')")\npublic PageResult<UserResponse> findUsers(PageQuery page) { … }' },
+    { t: 'Errores 401 / 403', f: 'SecurityConfig + GlobalExceptionHandler', tag: ['red', 'Errores'],
+      path: 'shared/config/SecurityConfig.java · shared/web/GlobalExceptionHandler.java',
+      why: ['Un token inválido o un usuario inexistente o deshabilitado dan 401 con la cabecera <code>WWW-Authenticate</code>.', 'Un rol insuficiente da 403. En los dos casos el cuerpo es un ProblemDetail (RFC 9457), igual que el resto de errores.'],
+      code: 'BearerTokenAuthenticationEntryPoint bearer = new BearerTokenAuthenticationEntryPoint();\nreturn (request, response, ex) -> {\n    bearer.commence(request, response, ex);\n    exceptionResolver.resolveException(request, response, null, ex);\n};' }
+  ]
+};
+let flow = 'login', sel = 0;
+function renderFlow() {
+  const list = flows[flow], chain = $('#chain'); chain.innerHTML = '';
+  list.forEach((n, i) => {
+    const d = el('div', { class: 'node' + (i === sel ? ' on' : '') }, `<span class="pill ${n.tag[0]} tag">${n.tag[1]}</span><div class="t">${i + 1}. ${n.t}</div><div class="f">${n.f}</div>`);
+    d.onclick = () => { sel = i; renderFlow(); };
+    chain.appendChild(d);
+    if (i < list.length - 1) chain.appendChild(el('div', { class: 'link flow' }, '↓'));
+  });
+  const n = list[sel];
+  $('#detail').innerHTML = `<span class="pill ${n.tag[0]}">${n.tag[1]}</span><h3 style="margin-top:8px">${n.t}</h3><div class="path mono">${n.path}</div><ul>${n.why.map(w => `<li>${w}</li>`).join('')}</ul><pre></pre>`;
+  $('#detail pre').textContent = n.code;
+}
+$('#tabLogin').onclick = () => { flow = 'login'; sel = 0; $('#tabLogin').classList.add('on'); $('#tabReq').classList.remove('on'); renderFlow(); };
+$('#tabReq').onclick = () => { flow = 'req'; sel = 0; $('#tabReq').classList.add('on'); $('#tabLogin').classList.remove('on'); renderFlow(); };
+renderFlow();
+
+/* ---------- 4. simulador ---------- */
+const stages = [
+  { n: 'Cabecera Bearer presente', s: 'BearerTokenAuthenticationFilter', db: false },
+  { n: 'Firma HS256 válida', s: 'JwtDecoder · clave secreta', db: false },
+  { n: 'No caducado · emisor · sub', s: 'JwtDecoder · exp, iss, typ, sub', db: false },
+  { n: 'El usuario del sub existe', s: 'JwtUserAuthenticationConverter · consulta a la base', db: true },
+  { n: 'El usuario está habilitado', s: 'JwtUserAuthenticationConverter · dato de la base', db: true },
+  { n: '@PreAuthorize: el rol de la base alcanza', s: 'hasRole(\'ADMIN\') con los roles actuales', db: true }
+];
+const scenarios = [
+  { id: 'ok', t: 'Token válido de un ADMIN', failAt: -1, code: 200, msg: 'Acceso permitido', note: 'Pasa todos los pasos. Solo los pasos 4 a 6 usaron la base de datos.' },
+  { id: 'nohdr', t: 'Sin cabecera Authorization', failAt: 0, code: 401, msg: 'No autenticado', note: 'Spring corta antes de ejecutar ningún código nuestro.' },
+  { id: 'tamper', t: 'Alguien editó el payload (roles: ADMIN) sin la clave', failAt: 1, code: 401, msg: 'Firma inválida', note: 'Cambiar un carácter del payload invalida la firma. No hizo falta consultar la base.' },
+  { id: 'expired', t: 'Token caducado (pasaron más de 12 h)', failAt: 2, code: 401, msg: 'Token caducado', note: 'El cliente debe hacer login otra vez. No hizo falta consultar la base.' },
+  { id: 'issuer', t: 'Token firmado por otra aplicación (emisor distinto)', failAt: 2, code: 401, msg: 'Emisor no válido', note: 'Aunque la firma fuera válida, el <code>iss</code> no coincide con el configurado.' },
+  { id: 'deleted', t: 'El usuario fue borrado de la base', failAt: 3, code: 401, msg: 'El usuario del token no existe', note: 'El token sigue vigente, pero el <code>sub</code> ya no existe.' },
+  { id: 'disabled', t: 'El usuario fue deshabilitado', failAt: 4, code: 401, msg: 'El usuario está deshabilitado', note: 'Se corta el acceso de inmediato, aunque el token aún no haya caducado.' },
+  { id: 'role', t: 'Un CUSTOMER con token válido llama a una ruta de ADMIN', failAt: 5, code: 403, msg: 'Acceso denegado', note: 'Está autenticado, pero su rol no alcanza para este endpoint.' },
+  { id: 'demoted', t: 'El token dice ADMIN, pero en la base ya es CUSTOMER', failAt: 5, code: 403, msg: 'Acceso denegado', note: 'Los roles del token no cuentan: manda la base de datos. El cambio de rol vale desde la siguiente petición.' }
+];
+const scen = $('#scen');
+scenarios.forEach((s, i) => scen.appendChild(el('label', {}, `<input type="radio" name="sc" value="${i}" ${i === 0 ? 'checked' : ''}><span>${s.t}</span>`)));
+const stg = $('#stages'), res = $('#result');
+function buildStages() {
+  stg.innerHTML = '';
+  stages.forEach((s, i) => stg.appendChild(el('div', { class: 'stage', id: 'sg' + i }, `<div class="ic">${i + 1}</div><div class="txt">${s.n}<small>${s.s}</small></div>${s.db ? '<span class="pill amber">usa la base</span>' : '<span class="pill green">sin base</span>'}`)));
+  res.className = 'result'; res.innerHTML = '';
+}
+let simTimer = null, simRun = 0;
+function runSim() {
+  clearTimeout(simTimer); buildStages();
+  const sc = scenarios[+document.querySelector('input[name=sc]:checked').value];
+  const run = ++simRun;
+  let i = 0;
+  (function tick() {
+    if (run !== simRun) return;
+    if (i >= stages.length || (sc.failAt >= 0 && i > sc.failAt)) {
+      for (let j = i; j < stages.length; j++) $('#sg' + j).classList.add('skip');
+      const ok = sc.failAt < 0;
+      res.className = 'result show ' + (ok ? 'ok' : 'bad');
+      res.innerHTML = `${ok ? '✔' : '✘'} HTTP ${sc.code} · ${sc.msg}<small>${sc.note}</small>`;
+      return;
+    }
+    const e = $('#sg' + i);
+    e.classList.add('active');
+    simTimer = setTimeout(() => {
+      e.classList.remove('active');
+      e.classList.add(i === sc.failAt ? 'fail' : 'ok');
+      e.querySelector('.ic').textContent = i === sc.failAt ? '✘' : '✔';
+      i++; tick();
+    }, 650);
+  })();
+}
+$('#send').onclick = runSim;
+scen.addEventListener('change', buildStages);
+buildStages();
+</script>
+</body>
+</html>
