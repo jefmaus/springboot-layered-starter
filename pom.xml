@@ -20,7 +20,7 @@
         <java.version>25</java.version>
 
         <archunit.version>1.5.1</archunit.version>
-        <springdoc.version>3.2.1</springdoc.version>
+        <springdoc.version>3.3.0</springdoc.version>
         <!-- Spring Modulith 2.1.x es la línea de Spring Boot 4.1 -->
         <spring-modulith.version>2.1.3</spring-modulith.version>
 
